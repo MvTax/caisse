@@ -1,0 +1,1411 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Détecteur IA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<style>
+/* Layout : établi d'analyse — document à gauche, verdict collant à droite ; une colonne sur téléphone. */
+:root {
+  --bg: #f1f3f6;
+  --surface: #ffffff;
+  --ink: #141a24;
+  --muted: #5d6676;
+  --line: #d9dee7;
+  --accent: #2f4bd8;
+  --accent-ink: #ffffff;
+  --ai: #d6402b;
+  --ai-bg: #fde3de;
+  --mix: #b77300;
+  --mix-bg: #fff0cc;
+  --human: #12805c;
+  --human-bg: #dbf3e8;
+  --new-bg: #dfe7ff;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f131a; --surface: #171d27; --ink: #e8ecf3; --muted: #9aa4b5; --line: #2a3342;
+    --accent: #8ea2ff; --accent-ink: #0f131a;
+    --ai: #ff7a63; --ai-bg: #4a1f19; --mix: #f1b54a; --mix-bg: #43330f; --human: #48c995; --human-bg: #12392b;
+    --new-bg: #22305e; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f131a; --surface: #171d27; --ink: #e8ecf3; --muted: #9aa4b5; --line: #2a3342;
+  --accent: #8ea2ff; --accent-ink: #0f131a;
+  --ai: #ff7a63; --ai-bg: #4a1f19; --mix: #f1b54a; --mix-bg: #43330f; --human: #48c995; --human-bg: #12392b;
+  --new-bg: #22305e; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 40px;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 18px; }
+header.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
+h1 { font: 800 clamp(26px, 4vw, 36px)/1.1 var(--font-display); margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
+h1 span { color: var(--accent); }
+.tag { font: 500 13px var(--font-body); color: var(--muted); margin: 4px 0 0; max-width: 60ch; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+.panel h2 { font: 600 12px var(--font-body); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 10px; }
+.side { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); display: grid; gap: 14px; }
+@media (max-width: 900px) { .side { position: static; } }
+
+/* Entrée */
+.drop { border: 1.5px dashed var(--line); border-radius: 10px; padding: 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.drop.over { border-color: var(--accent); background: var(--new-bg); }
+.drop p { margin: 0; color: var(--muted); font-size: 14px; }
+.file-name { font: 600 14px var(--font-mono); color: var(--ink); word-break: break-all; }
+textarea#input { width: 100%; min-height: 220px; resize: vertical; margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--font-body); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { font: 600 14px var(--font-body); border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 9px 14px; cursor: pointer; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.big { padding: 12px 18px; font-size: 15px; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn.link { border: 0; background: none; color: var(--accent); padding: 4px 2px; }
+.note { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+.example-badge { font: 600 11px var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--mix); background: var(--mix-bg); padding: 2px 8px; border-radius: 99px; }
+
+/* Progression */
+.progress { display: grid; gap: 8px; }
+.bar { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.status { font-size: 14px; color: var(--muted); }
+.status.err { color: var(--ai); }
+
+/* Document */
+.doc { font: 16px/1.75 var(--font-body); max-width: 72ch; }
+.doc p { margin: 0 0 12px; white-space: pre-wrap; }
+.doc p.empty { margin: 0; height: 0.5em; }
+.doc h3 { font: 700 18px/1.35 var(--font-display); margin: 18px 0 8px; }
+.doc .page-break { border-top: 1px dashed var(--line); margin: 16px 0; text-align: center; }
+.doc .page-break span { position: relative; top: -10px; background: var(--surface); padding: 0 8px; font: 12px var(--font-mono); color: var(--muted); }
+.s { border-radius: 3px; cursor: pointer; transition: box-shadow .15s; }
+.s.ai { background: var(--ai-bg); box-shadow: inset 0 -2px 0 var(--ai); }
+.s.mix { background: var(--mix-bg); box-shadow: inset 0 -2px 0 var(--mix); }
+.s.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+.s.changed { background: var(--new-bg); box-shadow: inset 0 -2px 0 var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
+.tabs { display: flex; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.tab { border: 0; background: none; font: 600 14px var(--font-body); color: var(--muted); padding: 8px 10px; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+
+/* Verdict */
+.gauge { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; }
+.ring { --p: 0; width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--ring, var(--muted)) calc(var(--p) * 1%), var(--line) 0); }
+.ring > div { width: 88px; height: 88px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; }
+.ring b { font: 800 28px var(--font-display); font-variant-numeric: tabular-nums; }
+.verdict { font: 700 18px/1.3 var(--font-display); margin: 0; }
+.verdict-sub { font-size: 13px; color: var(--muted); margin: 4px 0 0; }
+.split { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.split div { border-radius: 8px; padding: 8px; text-align: center; }
+.split b { display: block; font: 600 18px var(--font-mono); font-variant-numeric: tabular-nums; }
+.split span { font-size: 12px; }
+.split .a { background: var(--ai-bg); color: var(--ai); }
+.split .m { background: var(--mix-bg); color: var(--mix); }
+.split .h { background: var(--human-bg); color: var(--human); }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 14px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font: 600 14px var(--font-mono); text-align: right; font-variant-numeric: tabular-nums; }
+.detail { font-size: 14px; }
+.detail .score { font: 600 13px var(--font-mono); padding: 2px 8px; border-radius: 99px; }
+.detail blockquote { margin: 8px 0; padding: 8px 10px; border-left: 3px solid var(--line); color: var(--ink); background: var(--bg); border-radius: 0 6px 6px 0; }
+.flagged { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; max-height: 340px; overflow: auto; }
+.flagged li button { width: 100%; text-align: left; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 8px 10px; cursor: pointer; font: 13px/1.45 var(--font-body); display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+.flagged li button:hover { border-color: var(--accent); }
+.pill { font: 600 12px var(--font-mono); border-radius: 99px; padding: 1px 7px; align-self: start; font-variant-numeric: tabular-nums; }
+.pill.ai { background: var(--ai-bg); color: var(--ai); }
+.pill.mix { background: var(--mix-bg); color: var(--mix); }
+.pill.h { background: var(--human-bg); color: var(--human); }
+.opt { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 8px 0; }
+.opt label { white-space: nowrap; }
+.opt input[type=range] { flex: 1; accent-color: var(--accent); }
+.opt output { font: 600 13px var(--font-mono); min-width: 4.5ch; text-align: right; white-space: nowrap; }
+.cats { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 13px; }
+.cats li { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.cats b { font: 600 13px var(--font-mono); font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.chip { font: 500 12px var(--font-body); border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; color: var(--muted); }
+.style-box { margin-top: 10px; font-size: 14px; }
+.style-box summary { cursor: pointer; font-weight: 600; }
+#styleSample { width: 100%; margin-top: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--font-body); resize: vertical; }
+.write-box { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; background: var(--bg); }
+.write-box summary { cursor: pointer; font: 700 15px var(--font-display); }
+.write-box[open] summary { margin-bottom: 10px; }
+.write-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+@media (max-width: 560px) { .write-grid { grid-template-columns: 1fr 1fr; } }
+.field label, .write-box > label, .settings label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.write-box select, .write-box textarea, .settings input, .settings select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: 14px/1.5 var(--font-body); }
+.write-box textarea { resize: vertical; }
+.settings .field { margin-bottom: 10px; }
+.key-status { font-size: 13px; margin: 6px 0 0; }
+.key-status.ok { color: var(--human); }
+.key-status.err { color: var(--ai); }
+.banner { border-radius: 10px; padding: 10px 12px; font-size: 14px; background: var(--mix-bg); color: var(--ink); border: 1px solid var(--line); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Détecteur <span>IA</span></h1>
+      <p class="tag">Écrivez, analysez et humanisez vos textes avec Claude, selon le guide Wikipédia « Signs of AI writing ». Fichiers PDF, Word ou texte, rendus dans le même format.</p>
+    </div>
+    <span class="example-badge" id="exampleBadge">Exemple chargé</span>
+  </header>
+
+  <div class="banner" id="noClaude" hidden>
+    Pour l’analyse par Claude, la réécriture et l’écriture, ajoutez votre clé API Anthropic dans <b>Réglages</b> (à droite, ou en bas sur téléphone).
+    Sans clé, seuls les signaux statistiques sont calculés.
+  </div>
+
+  <div class="grid">
+    <main class="panel" id="mainPanel">
+      <details class="write-box" id="writeBox">
+        <summary>Écrire un nouveau texte</summary>
+        <div class="write-grid">
+          <div class="field">
+            <label for="wKind">Type</label>
+            <select id="wKind">
+              <option>Mail</option><option>Message</option><option>Post (réseaux sociaux)</option>
+              <option>Lettre de motivation</option><option>Dissertation</option><option>Rapport</option>
+              <option>Article</option><option>Autre</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="wTone">Registre</label>
+            <select id="wTone">
+              <option value="">Adapté au type</option><option>Formel</option><option>Courant</option><option>Familier</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="wLang">Langue</label>
+            <select id="wLang"><option>français</option><option>anglais</option></select>
+          </div>
+        </div>
+        <label for="wBrief">Ce que le texte doit dire (faits, idées, destinataire, longueur…)</label>
+        <textarea id="wBrief" rows="5" placeholder="Ex. : mail au responsable pour demander à poser mon samedi 12, je rattrape le dimanche 20 ; ton poli mais simple, 5 lignes max."></textarea>
+        <div class="row" style="margin-top:10px">
+          <button class="btn primary" id="writeBtn" type="button">Écrire</button>
+          <span class="note" style="margin:0">Le texte écrit arrive dans la zone ci-dessous ; vous pourrez l’analyser.</span>
+        </div>
+      </details>
+
+      <div id="inputArea">
+        <h2>Document</h2>
+        <div class="drop" id="drop">
+          <p>Glissez un fichier <b>PDF</b>, <b>Word (.docx)</b> ou <b>texte</b>, ou collez du texte ci-dessous.</p>
+          <div class="row">
+            <label class="btn" for="file">Choisir un fichier</label>
+            <input type="file" id="file" accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden>
+          </div>
+          <div class="file-name" id="fileName" hidden></div>
+        </div>
+        <textarea id="input" spellcheck="false" aria-label="Texte à analyser"></textarea>
+        <div class="row" style="margin-top:12px">
+          <button class="btn primary big" id="analyzeBtn" type="button">Analyser</button>
+          <button class="btn" id="clearBtn" type="button">Effacer</button>
+          <span class="note" id="charCount"></span>
+        </div>
+      </div>
+
+      <div id="progressArea" class="progress" hidden>
+        <div class="row" style="justify-content:space-between">
+          <span class="status" id="progressText">…</span>
+          <button class="btn" id="stopBtn" type="button">Arrêter</button>
+        </div>
+        <div class="bar"><i id="progressBar"></i></div>
+      </div>
+
+      <div id="resultArea" hidden>
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" id="tabAnalysis" aria-selected="true" type="button">Analyse</button>
+          <button class="tab" role="tab" id="tabHuman" aria-selected="false" type="button" hidden>Version humanisée</button>
+          <button class="tab" role="tab" id="tabEdit" aria-selected="false" type="button">Texte ou fichier</button>
+        </div>
+        <div class="legend" id="legend">
+          <span><i style="background:var(--ai-bg);box-shadow:inset 0 -2px 0 var(--ai)"></i>IA probable (≥ 70 %)</span>
+          <span><i style="background:var(--mix-bg);box-shadow:inset 0 -2px 0 var(--mix)"></i>Suspect (40–69 %)</span>
+          <span>Sans couleur : plutôt humain</span>
+        </div>
+        <div class="doc" id="docView"></div>
+        <p class="status err" id="resultError" hidden></p>
+      </div>
+    </main>
+
+    <aside class="side">
+      <section class="panel settings" id="settingsPanel">
+        <h2>Réglages</h2>
+        <div class="field">
+          <label for="apiKey">Clé API Anthropic</label>
+          <input type="password" id="apiKey" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
+        </div>
+        <div class="row">
+          <button class="btn primary" id="saveKey" type="button">Enregistrer</button>
+          <button class="btn" id="forgetKey" type="button">Effacer la clé</button>
+        </div>
+        <p class="key-status" id="keyStatus"></p>
+        <div class="field" style="margin-top:10px">
+          <label for="model">Modèle</label>
+          <select id="model">
+            <option value="claude-opus-5-5">Claude Opus 5.5 (le plus précis)</option>
+            <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (deux fois moins cher)</option>
+          </select>
+        </div>
+        <p class="note">La clé reste uniquement sur cet appareil et n’est envoyée qu’à Anthropic. Créez-la sur
+          <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>.
+          L’usage de l’API est payé à part de l’abonnement Claude : compter quelques dizaines de centimes pour analyser et réécrire un document de quelques pages.</p>
+      </section>
+
+      <section class="panel" id="verdictPanel">
+        <h2>Verdict</h2>
+        <div class="gauge">
+          <div class="ring" id="ring"><div><b id="pct">—</b></div></div>
+          <div>
+            <p class="verdict" id="verdict">Pas encore analysé</p>
+            <p class="verdict-sub" id="verdictSub">Lancez l’analyse pour obtenir le pourcentage d’IA.</p>
+          </div>
+        </div>
+        <div class="split">
+          <div class="a"><b id="nAi">0</b><span>IA probable</span></div>
+          <div class="m"><b id="nMix">0</b><span>Suspectes</span></div>
+          <div class="h"><b id="nHum">0</b><span>Humaines</span></div>
+        </div>
+        <div id="catBox" hidden>
+          <h2 style="margin:16px 0 8px">Tics repérés</h2>
+          <ul class="cats" id="cats"></ul>
+        </div>
+      </section>
+
+      <section class="panel" id="humanizePanel" hidden>
+        <h2>Humaniser</h2>
+        <div class="opt">
+          <label for="threshold">Réécrire à partir de</label>
+          <input type="range" id="threshold" min="20" max="90" step="5" value="45">
+          <output id="thresholdOut">45 %</output>
+        </div>
+        <p class="note" id="humanizeCount" style="margin-top:0"></p>
+        <details class="style-box">
+          <summary>Ma façon d’écrire (facultatif)</summary>
+          <p class="note">Collez un ou deux textes écrits par vous. La réécriture imitera votre longueur de phrases, votre niveau de langue et vos expressions. Gardé seulement sur cet appareil.</p>
+          <textarea id="styleSample" rows="5" aria-label="Exemples de vos propres textes"></textarea>
+        </details>
+        <div class="row" style="margin-top:10px">
+          <button class="btn primary" id="humanizeBtn" type="button">Humaniser</button>
+        </div>
+        <div id="exportArea" hidden style="margin-top:12px">
+          <div class="row">
+            <button class="btn primary" id="downloadBtn" type="button">Télécharger</button>
+            <button class="btn" id="copyBtn" type="button">Copier le texte</button>
+            <button class="btn" id="reanalyzeBtn" type="button">Ré-analyser</button>
+          </div>
+          <p class="note" id="exportNote"></p>
+        </div>
+      </section>
+
+      <section class="panel" id="detailPanel" hidden>
+        <h2>Phrase sélectionnée</h2>
+        <div class="detail" id="detail"></div>
+      </section>
+
+      <section class="panel" id="flaggedPanel" hidden>
+        <h2>Passages détectés</h2>
+        <ul class="flagged" id="flagged"></ul>
+      </section>
+
+      <section class="panel">
+        <h2>Signaux statistiques</h2>
+        <dl class="kv" id="stats">
+          <dt>Mots</dt><dd id="stWords">—</dd>
+          <dt>Phrases</dt><dd id="stSents">—</dd>
+          <dt>Variation de longueur des phrases</dt><dd id="stBurst">—</dd>
+          <dt>Diversité du vocabulaire</dt><dd id="stTtr">—</dd>
+          <dt>Tournures typiques d’IA</dt><dd id="stMarkers">—</dd>
+          <dt>Traces techniques de chatbot</dt><dd id="stTraces">—</dd>
+          <dt>ISBN à somme de contrôle fausse</dt><dd id="stIsbn">—</dd>
+          <dt>Score statistique</dt><dd id="stScore">—</dd>
+        </dl>
+        <p class="note">D’après le guide Wikipédia « Signs of AI writing ». Les traces techniques (utm_source=chatgpt.com, oaicite…) sont quasi certaines ; un ISBN faux signale souvent une référence inventée. Le reste complète l’avis de Claude et ne prouve rien seul. Une grammaire parfaite ou un style formel ne sont pas des indices.</p>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+
+  // ---------------------------------------------------------------- état
+  const EXAMPLE = `Dans un monde en constante évolution, l'intelligence artificielle joue un rôle crucial dans la transformation des entreprises. Il est important de noter que cette technologie permet non seulement d'optimiser les processus, mais aussi de favoriser l'innovation. En outre, elle offre de nouvelles perspectives pour améliorer l'expérience client de manière significative.
+
+Hier, j'ai testé un de ces outils pour trier les mails du magasin. Honnêtement ? Ça a planté deux fois avant midi, et le stagiaire a fini par tout refaire à la main.
+
+En conclusion, l'adoption de ces solutions représente un levier essentiel pour les organisations souhaitant rester compétitives. Il convient toutefois de rester vigilant quant aux enjeux éthiques et à la protection des données.`;
+
+  const state = {
+    source: { kind: 'text', name: '', ext: 'txt' }, // kind: text | docx | pdf
+    blocks: [],        // {kind:'p'|'h'|'break', text, sents:[...], docx?}
+    analyzed: false,
+    humanized: false,
+    selected: null,
+    docxZip: null, docxDoc: null,
+    stats: null, claudeScore: null, globalScore: null,
+    isExample: true,
+    view: 'analysis',
+  };
+  let sample = null, downloads = null, ctl = null;
+
+  // ---------------------------------------------------------------- utilitaires
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const cls = (p) => (p >= 70 ? 'ai' : p >= 40 ? 'mix' : '');
+  const pillCls = (p) => (p >= 70 ? 'ai' : p >= 40 ? 'mix' : 'h');
+  const words = (t) => (t.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []);
+  const baseName = (n) => n.replace(/\.[^.]+$/, '') || 'document';
+
+  function setProgress(text, frac) {
+    $('progressArea').hidden = false;
+    $('progressText').textContent = text;
+    $('progressText').classList.remove('err');
+    $('progressBar').style.width = `${Math.round(clamp(frac, 0, 1) * 100)}%`;
+  }
+  function endProgress() { $('progressArea').hidden = true; $('stopBtn').hidden = false; }
+
+  const ERRORS = {
+    not_granted: 'Vous n’avez pas autorisé la page à utiliser Claude. Rechargez la page pour qu’elle vous le redemande.',
+    sampling_disabled: 'Claude n’est pas disponible pour ce compte.',
+    rate_limited: 'Limite d’utilisation atteinte pour le moment. Réessayez dans quelques minutes.',
+    session_expired: 'Votre session claude.ai a expiré : reconnectez-vous puis réessayez.',
+    prompt_too_large: 'Le document est trop long pour un envoi : découpez-le.',
+    refused: 'Claude a refusé de traiter ce passage.',
+    invalid_json: 'Réponse de Claude illisible : réessayez.',
+    empty_completion: 'Claude n’a rien répondu : réessayez.',
+    upstream_error: 'Problème de connexion avec Claude : réessayez.',
+  };
+  const errText = (e) => ERRORS[e && e.code] || (e && e.message) || 'Erreur inattendue.';
+
+  // ---------------------------------------------------------------- découpage en phrases
+  const ABBR = /(?:^|[\s(«"“])(?:M|MM|Mme|Mmes|Mlle|Dr|Pr|St|Ste|etc|cf|ex|p|pp|vol|chap|art|fig|n°|No|Mr|Mrs|Ms|vs|al|Inc|Ltd|Jr|Sr|av|J\.-C|env|min|max|tél|resp)$/i;
+  function segment(text) {
+    const out = [];
+    const push = (a, b) => {
+      while (a < b && /\s/.test(text[a])) a++;
+      while (b > a && /\s/.test(text[b - 1])) b--;
+      if (b > a) out.push({ start: a, end: b });
+    };
+    let start = 0;
+    const n = text.length;
+    for (let i = 0; i < n; i++) {
+      const c = text[i];
+      if (c === '\n') { push(start, i); start = i + 1; continue; }
+      if (!'.!?…'.includes(c)) continue;
+      let j = i + 1;
+      while (j < n && '.!?…'.includes(text[j])) j++;
+      while (j < n && '"»”’)]'.includes(text[j])) j++;
+      if (j >= n) { push(start, n); start = n; break; }
+      if (!/\s/.test(text[j])) { i = j - 1; continue; }
+      let k = j;
+      while (k < n && /[ \t  ]/.test(text[k])) k++;
+      const next = text[k] || '';
+      const before = text.slice(start, i);
+      if (c === '.' && (ABBR.test(before) || /(?:^|\s)\p{Lu}$/u.test(before))) { i = j - 1; continue; }
+      if (/\p{Ll}/u.test(next)) { i = j - 1; continue; }
+      push(start, j);
+      start = j;
+      i = j - 1;
+    }
+    if (start < n) push(start, n);
+    return out;
+  }
+
+  let sid = 0;
+  function buildSentences() {
+    sid = 0;
+    for (const b of state.blocks) {
+      b.sents = [];
+      if (b.kind === 'break') continue;
+      for (const r of segment(b.text)) {
+        b.sents.push({ id: `s${sid++}`, start: r.start, end: r.end, text: b.text.slice(r.start, r.end), p: null, r: '', c: [], newText: null });
+      }
+    }
+  }
+  const allSents = () => state.blocks.flatMap((b) => b.sents || []);
+
+  // ---------------------------------------------------------------- lecture des fichiers
+  function fromText(text, name, ext) {
+    state.source = { kind: 'text', name: name || 'texte', ext: ext || 'txt' };
+    state.blocks = text.replace(/\r\n?/g, '\n').split('\n').map((line) => ({ kind: 'p', text: line }));
+    state.docxZip = null; state.docxDoc = null;
+  }
+
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  async function fromDocx(file) {
+    if (!window.JSZip) throw new Error('Lecteur Word indisponible (bibliothèque non chargée).');
+    const zip = await JSZip.loadAsync(await file.arrayBuffer());
+    const entry = zip.file('word/document.xml');
+    if (!entry) throw new Error('Ce fichier .docx ne contient pas de document Word lisible.');
+    const xml = await entry.async('string');
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error('Document Word illisible.');
+    const blocks = [];
+    for (const p of Array.from(doc.getElementsByTagNameNS(W, 'p'))) {
+      const parts = []; // {node|null, text, start, end}
+      let text = '';
+      const walker = doc.createTreeWalker(p, NodeFilter.SHOW_ELEMENT);
+      let el;
+      while ((el = walker.nextNode())) {
+        if (el.namespaceURI !== W) continue;
+        // ignorer le texte des paragraphes imbriqués (zones de texte) et des suppressions suivies
+        let anc = el.parentNode, nested = false, deleted = false;
+        while (anc && anc !== p) {
+          if (anc.namespaceURI === W && anc.localName === 'p') nested = true;
+          if (anc.namespaceURI === W && (anc.localName === 'del' || anc.localName === 'moveFrom')) deleted = true;
+          anc = anc.parentNode;
+        }
+        if (nested || deleted) continue;
+        if (el.localName === 't') {
+          const t = el.textContent;
+          parts.push({ node: el, start: text.length, end: text.length + t.length });
+          text += t;
+        } else if (el.localName === 'tab') {
+          parts.push({ node: null, start: text.length, end: text.length + 1 }); text += '\t';
+        } else if (el.localName === 'br' || el.localName === 'cr') {
+          parts.push({ node: null, start: text.length, end: text.length + 1 }); text += '\n';
+        }
+      }
+      const style = p.getElementsByTagNameNS(W, 'pStyle')[0];
+      const styleVal = style ? style.getAttributeNS(W, 'val') || style.getAttribute('w:val') || '' : '';
+      const isHeading = /heading|titre|title/i.test(styleVal);
+      blocks.push({ kind: isHeading ? 'h' : 'p', text, docx: { p, parts } });
+    }
+    state.source = { kind: 'docx', name: file.name, ext: 'docx' };
+    state.blocks = blocks;
+    state.docxZip = zip; state.docxDoc = doc;
+  }
+
+  async function fromPdf(file) {
+    const lib = window.pdfjsLib;
+    if (!lib) throw new Error('Lecteur PDF indisponible (bibliothèque non chargée).');
+    lib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    const blocks = [];
+    const sizes = [];
+    const pages = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const page = await pdf.getPage(n);
+      const tc = await page.getTextContent();
+      const lines = [];
+      let cur = null;
+      for (const it of tc.items) {
+        if (typeof it.str !== 'string') continue;
+        const y = it.transform[5];
+        const size = Math.abs(it.transform[3]) || it.height || 10;
+        if (!cur || Math.abs(cur.y - y) > size * 0.5) {
+          if (cur && cur.text.trim()) lines.push(cur);
+          cur = { y, size, text: '' };
+        }
+        cur.text += it.str;
+        cur.size = Math.max(cur.size, size);
+        if (it.hasEOL) { if (cur.text.trim()) lines.push(cur); cur = null; }
+      }
+      if (cur && cur.text.trim()) lines.push(cur);
+      lines.forEach((l) => sizes.push(l.size));
+      pages.push(lines);
+    }
+    if (!sizes.length) throw new Error('Aucun texte trouvé dans ce PDF (document scanné ?). Il faut un PDF avec du texte sélectionnable.');
+    const sorted = [...sizes].sort((a, b) => a - b);
+    const body = sorted[Math.floor(sorted.length / 2)];
+    pages.forEach((lines, pi) => {
+      if (pi > 0) blocks.push({ kind: 'break', text: '', page: pi + 1 });
+      let para = null;
+      lines.forEach((l, li) => {
+        const prev = lines[li - 1];
+        const text = l.text.replace(/\s+/g, ' ').trim();
+        const heading = l.size > body * 1.15 && text.length < 160;
+        const gap = prev ? Math.abs(prev.y - l.y) : 0;
+        const newPara = !para || heading || para.kind === 'h' || gap > Math.max(l.size, prev ? prev.size : 0) * 1.7;
+        if (newPara) {
+          para = { kind: heading ? 'h' : 'p', text };
+          blocks.push(para);
+        } else if (/[A-Za-zÀ-ÿ]-$/.test(para.text)) {
+          para.text = para.text.slice(0, -1) + text;
+        } else {
+          para.text += ' ' + text;
+        }
+      });
+    });
+    state.source = { kind: 'pdf', name: file.name, ext: 'pdf' };
+    state.blocks = blocks;
+    state.docxZip = null; state.docxDoc = null;
+  }
+
+  async function loadFile(file) {
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    resetResults();
+    try {
+      setProgress(`Lecture de « ${file.name} »…`, 0.2);
+      if (ext === 'docx') await fromDocx(file);
+      else if (ext === 'pdf') await fromPdf(file);
+      else if (ext === 'txt' || ext === 'md' || file.type.startsWith('text/')) fromText(await file.text(), file.name, ext || 'txt');
+      else throw new Error('Format non pris en charge : utilisez un PDF, un .docx ou un fichier texte.');
+      state.isExample = false;
+      $('exampleBadge').hidden = true;
+      $('fileName').hidden = false;
+      $('fileName').textContent = file.name;
+      $('input').value = state.blocks.filter((b) => b.kind !== 'break').map((b) => b.text).join('\n');
+      $('input').readOnly = true;
+      updateCount();
+      endProgress();
+      buildSentences();
+      computeStats();
+    } catch (e) {
+      $('progressArea').hidden = false;
+      $('progressText').textContent = e.message || String(e);
+      $('progressText').classList.add('err');
+      $('progressBar').style.width = '0';
+    }
+  }
+
+  // ---------------------------------------------------------------- signaux statistiques
+  // Tournures typiques (FR/EN). Les connecteurs isolés ne comptent pas : le guide les juge peu fiables.
+  const MARKERS = [
+    /dans un monde en (?:constante|perpétuelle) évolution/gi, /à l['’]ère (?:du|de la|des|de l['’])/gi, /à l['’]heure où/gi,
+    /il est (?:important|essentiel|crucial|primordial|indéniable) de (?:noter|souligner|rappeler|distinguer)/gi, /il convient de (?:noter|souligner)/gi, /force est de constater/gi,
+    /\b(?:joue|jouent|jouer|a joué|ont joué) un rôle (?:crucial|clé|essentiel|central|majeur|déterminant|prépondérant|pivot)/gi,
+    /\bmarqu(?:e|ant|ait) un tournant\b/gi, /\bmoment charnière\b/gi, /\bs['’]inscri(?:t|vent|vait) dans (?:un|une|le|la) (?:mouvement|tendance|dynamique|contexte) plus (?:large|vaste)/gi,
+    /\b(?:reflète|reflètent|illustre|témoigne de) (?:une|la|l['’]) (?:tendance|évolution|dynamique) plus (?:large|vaste)/gi,
+    /\b(?:héritage|empreinte) (?:durable|indélébile|pérenne)\b/gi, /\bprofondément enraciné/gi,
+    /\b(?:a|ont) (?:suscité|alimenté|nourri) (?:des|les|de nombreux) (?:débats|discussions|réflexions)/gi,
+    /,\s(?:soulignant|reflétant|illustrant|témoignant|contribuant|favorisant|garantissant|renforçant|mettant en (?:lumière|avant)|highlighting|underscoring|reflecting|emphasizing|showcasing|contributing|fostering|ensuring)\b/gi,
+    /\bnon seulement\b[^.]{0,120}\bmais (?:aussi|également)\b/gi, /\bce n['’]est pas (?:seulement|simplement|juste)\b/gi, /\bil ne s['’]agit pas (?:de|d['’])/gi, /\bplutôt que (?:de |d['’]|comme )/gi,
+    /\b(?:constitue|représente|se veut|s['’]impose comme|fait office de) (?:un|une|le|la|l['’])\b/gi, /\b(?:désigne|fait référence à)(?=\s)/gi,
+    /\b(?:serves|stands|functions) as\b/gi, /\brefers to\b/gi,
+    /(?:^|\s)(?:était|est|a été|fut) associée?s? (?:à|au|aux)(?=\s)/gi, /\ben (?:lien|relation|association) avec\b/gi, /\bin (?:connection|association) with\b/gi,
+    /\b(?:a été|ont été) (?:cité|citée|cités|présenté|présentée|mis en avant|mise en avant) dans\b/gi, /\bcouverture (?:médiatique|indépendante)\b/gi,
+    /\b(?:présence|visibilité) (?:active |forte |numérique |en ligne |sur les réseaux sociaux)/gi, /\b(?:maintains|has) an? (?:active|strong) (?:digital|online|social media) presence\b/gi,
+    /\b(?:son|leur) (?:site|profil) (?:officiel |professionnel )?(?:l['’]|les? |la )?(?:présente|identifie|décrit) comme\b/gi,
+    /\b(?:informations?|détails?) (?:disponibles? )?(?:sont|restent) (?:limitée?s?|rares|peu nombreux)/gi, /\bpeu documenté/gi, /\bd['’]après les informations disponibles\b/gi,
+    /\bdoi(?:t|vent) être (?:considérée?s?|traitée?s?|lue?s?) comme\b/gi, /\bne permet(?:tent)? pas (?:à (?:lui|elle|eux) seule?s? )?d['’]établir\b/gi, /(?:^|\s)à ne pas confondre avec\b/gi,
+    /\bbased on available information\b/gi, /\bnot widely (?:documented|available)\b/gi, /\bshould be treated as\b/gi,
+    /\bles experts s['’]accordent\b/gi, /\bselon certains (?:observateurs|experts|spécialistes)\b/gi, /\bde nombreuses études\b/gi, /\bexperts argue\b/gi,
+    /\bmalgré (?:ces|ses|leurs) (?:défis|difficultés|atouts|succès)\b/gi, /\bfai(?:t|saient) face à (?:plusieurs|de nombreux|divers) défis\b/gi, /\bperspectives d['’]avenir\b/gi, /\bl['’]avenir s['’]annonce\b/gi, /\bdespite (?:these|its) challenges\b/gi,
+    /\ben (?:somme|conclusion|définitive)\b/gi, /\bin (?:summary|conclusion)\b/gi,
+    /\b(?:crucial|cruciale|cruciaux|incontournable|primordial|primordiale)\b/gi, /\bpierre angulaire\b/gi, /\bsynergie/gi, /\bholistique\b/gi, /\bmultidimensionnel/gi,
+    /\bplonger dans\b/gi, /\bnaviguer dans\b/gi, /\btapisserie\b/gi, /\bprécieux éclairages?\b/gi,
+    /\bdelve\b/gi, /\btapestry\b/gi, /\btestament to\b/gi, /\bpivotal\b/gi, /\bunderscore[sd]?\b/gi, /\bshowcas(?:e|es|ed|ing)\b/gi,
+    /\bintricate\b/gi, /\bvibrant\b/gi, /\bfoster(?:s|ed|ing)?\b/gi, /\bleverag(?:e|es|ed|ing)\b/gi, /\bmultifaceted\b/gi, /\bmeticulous(?:ly)?\b/gi, /\bgarner(?:ed|s)?\b/gi, /\bboasts\b/gi,
+    /\bJ['’]espère que (?:cela|ceci) (?:vous|t['’])aide/gi, /\bN['’]hésitez pas à\b/gi, /\bSouhaitez-vous que\b/gi, /\bI hope this helps\b/gi, /\bWould you like\b/gi,
+    /\*\*[^*\n]+\*\*/g, /^#{1,4}\s/gm, /[\u{1F300}-\u{1FAFF}\u{2728}]/gu, /\s—\s/g,
+  ];
+  // Traces quasi certaines d'un copier-coller depuis un chatbot (guide Wikipédia : « unambiguous »).
+  const TRACES = /utm_source=(?:chatgpt\.com|openai|copilot\.com)|referrer=grok\.com|oaicite|contentReference\[|turn\d+(?:search|view)\d+|INSERT_[A-Z_]*URL|PASTE_[A-Z_]*URL|\b20\d\d-XX-XX\b|https?:\/\/(?:www\.)?example\.com\/\w+|\[(?:Nom|Prénom|Date|Your Name|Name)\]|As of my last knowledge update|en tant que modèle de langage|as an AI language model/gi;
+
+  // ISBN : une somme de contrôle fausse est un signe classique de référence inventée.
+  function invalidIsbns(text) {
+    const bad = [];
+    const re = /ISBN(?:-1[03])?\s*:?\s*((?:97[89][\s-]?)?(?:\d[\s-]?){9}[\dXx])/g;
+    let m;
+    while ((m = re.exec(text))) {
+      const d = m[1].replace(/[\s-]/g, '').toUpperCase();
+      let ok = false;
+      if (d.length === 10) {
+        let sum = 0;
+        for (let i = 0; i < 10; i++) sum += (d[i] === 'X' ? 10 : Number(d[i])) * (10 - i);
+        ok = sum % 11 === 0;
+      } else if (d.length === 13) {
+        let sum = 0;
+        for (let i = 0; i < 13; i++) sum += Number(d[i]) * (i % 2 ? 3 : 1);
+        ok = sum % 10 === 0;
+      }
+      if (!ok) bad.push(m[1].trim());
+    }
+    return bad;
+  }
+
+  function computeStats() {
+    const sents = allSents();
+    const text = state.blocks.map((b) => b.text).join('\n');
+    const w = words(text);
+    const lens = sents.map((s) => words(s.text).length).filter((n) => n > 0);
+    const mean = lens.reduce((a, b) => a + b, 0) / (lens.length || 1);
+    const sd = Math.sqrt(lens.reduce((a, b) => a + (b - mean) ** 2, 0) / (lens.length || 1));
+    const cv = mean ? sd / mean : 0;
+    const sampleW = w.slice(0, 600).map((x) => x.toLowerCase());
+    const ttr = sampleW.length ? new Set(sampleW).size / sampleW.length : 0;
+    let markers = 0;
+    for (const re of MARKERS) markers += (text.match(re) || []).length;
+    const traces = (text.match(TRACES) || []).length;
+    const badIsbn = invalidIsbns(text);
+    // Débit de phrases très régulier entre 8 et 20 mots (signature des modèles récents).
+    const inBand = lens.length >= 6 ? lens.filter((n) => n >= 8 && n <= 20).length / lens.length : 0;
+    const density = w.length ? (markers * 100) / w.length : 0;
+    const burstPart = lens.length >= 4 ? clamp((0.62 - cv) / 0.32, 0, 1) : 0.4;
+    const markerPart = clamp(density / 2.2, 0, 1);
+    const bandPart = clamp((inBand - 0.6) / 0.35, 0, 1);
+    let score = Math.round(100 * (0.5 * markerPart + 0.35 * burstPart + 0.15 * bandPart));
+    if (traces) score = Math.max(score, 95);
+    state.stats = { words: w.length, sents: sents.length, cv, ttr, markers, density, score, traces, badIsbn };
+    $('stWords').textContent = w.length.toLocaleString('fr-FR');
+    $('stSents').textContent = sents.length.toLocaleString('fr-FR');
+    $('stBurst').textContent = lens.length >= 4 ? `${cv.toFixed(2)} ${cv < 0.4 ? '· faible' : cv < 0.55 ? '· moyenne' : '· forte'}` : '—';
+    $('stTtr').textContent = sampleW.length ? `${Math.round(ttr * 100)} %` : '—';
+    $('stMarkers').textContent = `${markers} (${density.toFixed(1)}/100 mots)`;
+    $('stScore').textContent = `${score} %`;
+    $('stTraces').textContent = traces ? `${traces} (copier-coller de chatbot)` : 'aucune';
+    $('stTraces').style.color = traces ? 'var(--ai)' : '';
+    $('stIsbn').textContent = badIsbn.length ? `${badIsbn.length} invalide${badIsbn.length > 1 ? 's' : ''}` : '—';
+    $('stIsbn').title = badIsbn.join(', ');
+    $('stIsbn').style.color = badIsbn.length ? 'var(--ai)' : '';
+    if (!state.analyzed) renderVerdict();
+  }
+
+  // ---------------------------------------------------------------- analyse par Claude
+  // Grille commune à la détection et à la réécriture, d'après la page Wikipédia
+  // « Signs of AI writing » (WP:AISIGNS, version d'octobre-novembre 2026), adaptée au français.
+  const CATS = {
+    vocab: 'Vocabulaire IA',
+    formule: 'Formule creuse, précaution didactique',
+    importance: 'Importance, héritage, « tendances plus larges »',
+    participe: 'Analyse superficielle (…, soulignant ainsi…)',
+    parallele: 'Parallélisme « pas X mais Y », « plutôt que »',
+    trois: 'Règle de trois',
+    copule: '« Constitue », « désigne », « propose » au lieu de « est », « a »',
+    lien: 'Lien vague (« associé à », « en lien avec »)',
+    source: 'Insistance sur les sources, la couverture, la présence en ligne',
+    precaution: 'Avertissement sur les sources disponibles',
+    flou: 'Attribution floue, opinion généralisée',
+    resume: 'Accroche, conclusion, « défis et perspectives »',
+    synonyme: 'Synonymes en cascade',
+    forme: 'Mise en forme IA (gras, emojis, titres, tirets)',
+    chatbot: 'Trace de chatbot ou artefact technique',
+    rythme: 'Rythme uniforme, ponctuation pauvre, rien de concret',
+  };
+  const AI_SIGNS = `Grille (identifiants entre crochets), d'après le guide Wikipédia « Signs of AI writing » :
+[vocab] forte densité de mots surutilisés par les IA (un seul ne prouve rien ; plusieurs ensemble, oui) : crucial, essentiel, incontournable, fascinant, captivant, dynamique, vibrant, niché, joyau, riche (patrimoine), profond, tapisserie, pierre angulaire, levier, synergie, multidimensionnel, plonger dans, naviguer (au figuré), paysage (au figuré), mettre en lumière, mettre en avant, témoigner de, favoriser, renforcer, optimiser, prioriser, s'aligner sur, résonner avec, précieux éclairages, durable/pérenne (héritage), méticuleux ; EN : additionally, align with, boasts, bolstered, crucial, delve, emphasizing, enduring, enhance, fostering, garner, highlight, interplay, intricate, landscape, meticulous, pivotal, robust, showcase, tapestry, testament, underscore, valuable, vibrant, et (modèles récents) leverage, multifaceted, prioritize, quietly, steady, dependable, echoed, matters.
+[formule] il est important de noter que, il convient de souligner, force est de constater, il est crucial de distinguer, it's important to remember ; connecteur plaqué en tête de phrase de façon répétée (De plus, En outre, Additionally).
+[importance] importance gonflée et rattachement à un contexte plus large : marque un tournant, moment charnière, rôle clé/central, s'inscrit dans un mouvement plus large, reflète une tendance plus large, témoigne de l'héritage durable, contribue à l'histoire plus large de, a laissé une empreinte indélébile, profondément enraciné, point focal, paysage en évolution ; « a suscité des débats / alimenté les discussions sur X, Y et Z » ; même pour un sujet banal, parfois précédé de « bien que d'application limitée ».
+[participe] analyse superficielle en fin de phrase : « …, soulignant / reflétant / illustrant / témoignant de / contribuant à / favorisant / garantissant / mettant en lumière … ».
+[parallele] « ce n'est pas seulement X, c'est Y », « il ne s'agit pas de X, mais de Y », « non seulement… mais aussi », « pas X, pas Y, juste Z », et la forme inversée « Y plutôt que X » / « plutôt que de X, Y ».
+[trois] énumérations systématiques par trois (adjectifs ou groupes de mots).
+[copule] évite « est » et « a » : constitue, représente, se veut, s'impose comme, sert de, fait office de, marque, désigne / fait référence à (en début de définition), propose, offre, dispose de, possède, affiche (au lieu de « a ») ; serves as, stands as, features, offers, refers to.
+[lien] relation énoncée vaguement au lieu de directement : « associé à », « en lien avec », « en relation avec », « lié à » (ex. « était associé à la direction de X » au lieu de « dirigeait X »).
+[source] insiste sur les sources elles-mêmes au lieu de leur contenu : « a été cité / présenté / mis en avant dans », « a fait l'objet d'une couverture médiatique », « médias nationaux et régionaux », « couverture indépendante », « son site officiel le présente comme », « les registres l'identifient comme » ; « entretient une forte présence en ligne / sur les réseaux sociaux ».
+[precaution] avertissements sur les sources ou l'usage : « les informations disponibles sont limitées », « peu documenté », « d'après les informations disponibles », « doit être considéré comme X plutôt que comme Y », « cela ne permet pas à lui seul d'établir », « à ne pas confondre avec ».
+[flou] attributions vagues ou généralisées : les experts s'accordent, selon certains observateurs, les chercheurs, des études montrent, plusieurs sources (pour une seule), « tels que » avant une liste en réalité exhaustive.
+[resume] accroches génériques (Dans un monde où…, À l'heure où…) ; conclusions-résumés (En somme, En conclusion, Globalement) ; formule « Malgré ses atouts, X fait face à plusieurs défis… », « Malgré ces défis », « perspectives d'avenir ».
+[synonyme] synonymes en cascade pour ne jamais répéter un mot (attention : fréquent aussi chez les non-natifs).
+[forme] gras dans le texte, astérisques ou dièses Markdown, emojis en tête de titre ou de liste, listes « titre en gras : texte », titres Avec Majuscules, titres « X et Y » (ex. « Prix et distinctions »), tirets cadratins entourés d'espaces.
+[chatbot] Voici…, Bien sûr !, J'espère que cela vous aide, N'hésitez pas à…, Souhaitez-vous que je…, « vérifiez avant de publier », « en tant qu'IA », placeholders ([Nom], [Date], 2025-XX-XX, example.com/…, INSERT_URL), traces techniques (utm_source=chatgpt.com, oaicite, contentReference).
+[rythme] phrases toutes de longueur semblable (en particulier 8 à 20 mots, avec seulement virgules et points, aucune autre ponctuation), structure répétitive, abstraction lisse sans aucun détail précis.
+CE QUI N'EST PAS UN INDICE (le guide le dit explicitement) : une grammaire parfaite, un style formel, académique ou recherché, un mélange de registres familier et technique, une prose « fade », un connecteur isolé, l'absence de sources.
+Indices HUMAINS (baissent le score) : « est » et « a » simples, mots simples plutôt que leurs synonymes guindés (a écrit et non a rédigé, a utilisé et non a recouru à, est mort et non nous a quittés), affirmations nettes ou superlatives (le seul, le premier, l'un des meilleurs), nuances et intensifs (très, sans doute, plutôt, a tendance à), tournures un peu lourdes (afin de, le fait que, en raison du fait que), détails concrets, personnels, datés ou locaux, anecdotes, humour, coquilles, ponctuation variée (deux-points, points-virgules, parenthèses).`;
+
+  // Règles de réécriture : compétence « humaniser-mes-textes » + guide Wikipédia.
+  const REWRITE_RULES = `Règles obligatoires :
+1. Fond intouchable : même langue, même sens, mêmes informations. Chiffres, dates, noms propres, termes techniques, citations et références restent identiques. N'invente aucun détail ni aucune source ; n'ajoute ni ne retire aucune information.
+2. Même registre et même personne grammaticale que le document. Un texte formel (rapport, mémoire, courrier professionnel) reste formel mais naturel : pas de familiarités. Un texte familier peut le rester.
+3. Orthographe, grammaire, accords, conjugaison et typographie irréprochables. Relis-toi : aucune faute n'est acceptable.
+4. Supprime les tics de la grille : vocabulaire IA en série, formules creuses, importance gonflée et « tendances plus larges », analyses superficielles en participe présent, « pas X mais Y » et « Y plutôt que X », règle de trois, « constitue / désigne / propose » au lieu de « est / a », liens vagues (« associé à » : dis la relation exacte si le texte la donne, sinon garde-la simple), insistance sur les sources ou la présence en ligne, avertissements sur les sources disponibles, attributions floues, accroches et conclusions génériques, « défis et perspectives », synonymes en cascade, gras et emojis.
+5. À la place : « est » et « a », mots simples (a écrit, a utilisé, a quitté), affirmations nettes quand les faits le permettent, une nuance ou un intensif de temps en temps (très, sans doute, plutôt), énumérations de un, deux ou quatre éléments quand c'est naturel, répétition d'un mot plutôt qu'un synonyme forcé.
+6. Rythme et ponctuation variés : mélange de phrases très courtes et de phrases longues (pas toutes entre 8 et 20 mots) ; utilise aussi deux-points, points-virgules et parenthèses quand ils conviennent. Remplacer chaque tiret par une virgule ou un point ne suffit pas : une ponctuation réduite aux virgules et aux points est elle-même devenue un signe d'IA. Pas de tiret cadratin entouré d'espaces pour une incise.
+7. Ne surcorrige pas : un mot de la liste peut rester s'il est le mot juste (terme technique, académique ou juridique). Une grammaire parfaite et un style formel ne sont pas des défauts. N'introduis jamais de fautes, de familiarités ni de tournures bizarres pour « faire humain ». Si une phrase est déjà naturelle, change-la le moins possible.
+8. Garde à peu près la même longueur (plus ou moins 25 %) et la ponctuation finale. Chaque phrase réécrite s'enchaîne avec ce qui précède et ce qui suit ; tu peux la couper en deux, jamais la fusionner avec une autre.`;
+
+  async function analyze() {
+    if (!sample) { $('noClaude').hidden = false; $('settingsPanel').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    const sents = allSents().filter((s) => s.text.trim());
+    if (!sents.length) return;
+    ctl = new AbortController();
+    $('analyzeBtn').disabled = true;
+    $('resultError').hidden = true;
+    const context = state.blocks.filter((b) => b.kind !== 'break').map((b) => b.text).join('\n').slice(0, 4000);
+    const chunks = [];
+    let cur = [], size = 0;
+    for (const s of sents) {
+      if (cur.length && (cur.length >= 45 || size + s.text.length > 9000)) { chunks.push(cur); cur = []; size = 0; }
+      cur.push(s); size += s.text.length;
+    }
+    if (cur.length) chunks.push(cur);
+    try {
+      for (let i = 0; i < chunks.length; i++) {
+        setProgress(chunks.length > 1 ? `Analyse par Claude… partie ${i + 1} sur ${chunks.length}` : 'Analyse par Claude… (jusqu’à une minute)', (i + 0.15) / chunks.length);
+        const list = chunks[i].map((s) => `${s.id}: ${s.text.replace(/\s+/g, ' ')}`).join('\n');
+        const prompt = `Tu es un expert de la détection de textes générés par intelligence artificielle (ChatGPT, Claude, Gemini, Copilot…), en français comme en anglais.
+
+Contexte : début du document (pour juger du style d'ensemble) :
+<<<
+${context}
+>>>
+
+Phrases à évaluer, une par ligne, précédées de leur identifiant :
+${list}
+
+Pour CHAQUE phrase, estime la probabilité (0 à 100) qu'elle ait été produite par une IA sans retouche humaine importante.
+${AI_SIGNS}
+Calibrage : un texte soigné ou formel n'est pas forcément de l'IA. Ne dépasse 70 que si plusieurs indices convergent. Titres, dates, listes très courtes, citations et références bibliographiques : score bas sauf indice clair. Tiens compte du style du document entier, pas seulement de la phrase isolée.
+
+Réponds uniquement avec ce JSON, avec TOUTES les phrases dans l'ordre ; "c" liste les identifiants de la grille repérés dans la phrase (liste vide si aucun) :
+{"s":[{"id":"s0","p":82,"c":["formule","vocab"],"r":"raison précise en 6 à 14 mots, en français"}]}`;
+        const res = await sample.json(prompt, { signal: ctl.signal });
+        const arr = Array.isArray(res) ? res : (res && Array.isArray(res.s) ? res.s : []);
+        const byId = new Map(arr.map((x) => [String(x.id), x]));
+        for (const s of chunks[i]) {
+          const x = byId.get(s.id);
+          s.p = x && Number.isFinite(Number(x.p)) ? clamp(Math.round(Number(x.p)), 0, 100) : null;
+          s.r = x && x.r ? String(x.r) : '';
+          s.c = x && Array.isArray(x.c) ? x.c.map(String).filter((k) => CATS[k]) : [];
+        }
+        state.analyzed = true;
+        computeGlobal();
+        renderAll();
+      }
+      setProgress('Analyse terminée', 1); $('stopBtn').hidden = true;
+      setTimeout(endProgress, 600);
+    } catch (e) {
+      endProgress();
+      if (e && e.code === 'cancelled') return;
+      if (e && (e.code === 'no_key' || e.code === 'bad_key')) $('noClaude').hidden = false;
+      showError(errText(e));
+    } finally {
+      $('analyzeBtn').disabled = false;
+      ctl = null;
+    }
+  }
+
+  function computeGlobal() {
+    const sents = allSents().filter((s) => s.p !== null);
+    if (!sents.length) { state.claudeScore = null; state.globalScore = null; return; }
+    let num = 0, den = 0;
+    for (const s of sents) { const w = Math.max(1, words(s.text).length); num += s.p * w; den += w; }
+    state.claudeScore = num / den;
+    const stat = state.stats ? state.stats.score : state.claudeScore;
+    state.globalScore = Math.round(0.88 * state.claudeScore + 0.12 * stat);
+  }
+
+  // ---------------------------------------------------------------- humanisation
+  function targets() {
+    const t = Number($('threshold').value);
+    return allSents().filter((s) => s.p !== null && s.p >= t);
+  }
+
+  async function humanize() {
+    if (!sample) return;
+    const blocks = state.blocks.filter((b) => b.kind !== 'break' && b.sents && b.sents.some((s) => s.p !== null && s.p >= Number($('threshold').value)));
+    if (!blocks.length) return;
+    ctl = new AbortController();
+    $('humanizeBtn').disabled = true;
+    $('resultError').hidden = true;
+    const t = Number($('threshold').value);
+    const batches = [];
+    let cur = [], size = 0;
+    for (const b of blocks) {
+      if (cur.length && size + b.text.length > 7000) { batches.push(cur); cur = []; size = 0; }
+      cur.push(b); size += b.text.length;
+    }
+    if (cur.length) batches.push(cur);
+    const style = ($('styleSample').value || '').trim().slice(0, 4000);
+    const lang = /\b(the|and|of|to|is)\b/i.test(blocks.map((b) => b.text).join(' ').slice(0, 2000)) && !/\b(le|la|les|des|est|une)\b/i.test(blocks.map((b) => b.text).join(' ').slice(0, 2000)) ? 'anglais' : 'français';
+    try {
+      for (let i = 0; i < batches.length; i++) {
+        setProgress(batches.length > 1 ? `Réécriture… partie ${i + 1} sur ${batches.length}` : 'Réécriture par Claude… (jusqu’à une minute)', (i + 0.15) / batches.length);
+        const ids = [];
+        const paras = batches[i].map((b, k) => {
+          let out = '';
+          let pos = 0;
+          for (const s of b.sents) {
+            out += b.text.slice(pos, s.start);
+            if (s.p !== null && s.p >= t) { out += `[[${s.id}]]${s.text}[[/${s.id}]]`; ids.push(s.id); } else out += s.text;
+            pos = s.end;
+          }
+          out += b.text.slice(pos);
+          return `Paragraphe ${k + 1}${b.kind === 'h' ? ' (titre)' : ''} :\n${out}`;
+        }).join('\n\n');
+        const prompt = `Tu es un rédacteur professionnel. Réécris les phrases marquées pour qu'elles se lisent comme écrites par une personne, sans changer le fond du document.
+
+Langue du document : ${lang}${lang === 'français' ? ' (typographie française : espace avant ; : ! ?, guillemets « » si le texte en utilise, apostrophes cohérentes avec le texte)' : ''}.
+${REWRITE_RULES}
+9. Ne réécris QUE les passages entre [[id]] et [[/id]] ; le reste est du contexte et ne doit pas apparaître dans ta réponse.
+${style ? `
+Style à imiter en priorité (longueur des phrases, niveau de langue, ponctuation, expressions), tant que ça reste compatible avec le registre du document :
+<<<
+${style}
+>>>
+` : ''}
+${paras}
+
+Réponds uniquement avec ce JSON, une entrée par identifiant (${ids.join(', ')}) :
+{"s0":"phrase réécrite"}`;
+        const res = await sample.json(prompt, { signal: ctl.signal });
+        for (const b of batches[i]) {
+          for (const s of b.sents) {
+            if (!ids.includes(s.id)) continue;
+            const v = res && typeof res[s.id] === 'string' ? res[s.id].replace(/\s+/g, ' ').trim() : '';
+            s.newText = v && v !== s.text ? v : null;
+          }
+        }
+      }
+      state.humanized = true;
+      setProgress('Réécriture terminée', 1); $('stopBtn').hidden = true;
+      setTimeout(endProgress, 600);
+      state.view = 'human';
+      renderAll();
+    } catch (e) {
+      endProgress();
+      if (e && e.code === 'cancelled') return;
+      showError(errText(e));
+    } finally {
+      $('humanizeBtn').disabled = false;
+      ctl = null;
+    }
+  }
+
+  // Texte d'un bloc après réécriture (les espaces entre phrases sont conservés).
+  function newBlockText(b) {
+    if (!b.sents || !b.sents.some((s) => s.newText)) return b.text;
+    let out = '', pos = 0;
+    for (const s of b.sents) {
+      out += b.text.slice(pos, s.start) + (s.newText || s.text);
+      pos = s.end;
+    }
+    return out + b.text.slice(pos);
+  }
+
+  // ---------------------------------------------------------------- export
+  // Remplace, dans le XML Word, le texte des phrases réécrites d'un paragraphe.
+  // Chaque phrase va dans le premier morceau de texte (run) qui la contient : la mise en forme
+  // des autres phrases du paragraphe ne bouge pas. `undo` (facultatif) note de quoi revenir en arrière.
+  function applyDocxBlock(b, undo) {
+    const xmlNS = 'http://www.w3.org/XML/1998/namespace';
+    const changes = b.sents.filter((s) => s.newText).sort((x, y) => y.start - x.start);
+    for (const s of changes) {
+      let placed = false;
+      for (const part of b.docx.parts) {
+        if (!part.node || part.end <= s.start || part.start >= s.end) continue;
+        const node = part.node;
+        const t = node.textContent;
+        if (undo) undo.push([node, t, node.getAttributeNS(xmlNS, 'space')]);
+        const a = Math.max(0, s.start - part.start);
+        const z = Math.min(t.length, s.end - part.start);
+        node.textContent = t.slice(0, a) + (placed ? '' : s.newText) + t.slice(z);
+        node.setAttributeNS(xmlNS, 'xml:space', 'preserve');
+        placed = true;
+      }
+    }
+  }
+
+  function exportDocx() {
+    const xmlNS = 'http://www.w3.org/XML/1998/namespace';
+    const undo = [];
+    for (const b of state.blocks) if (b.docx && b.sents && b.sents.some((s) => s.newText)) applyDocxBlock(b, undo);
+    const xml = new XMLSerializer().serializeToString(state.docxDoc);
+    for (const [node, text, space] of undo.reverse()) {
+      node.textContent = text;
+      if (space === null || space === '') node.removeAttributeNS(xmlNS, 'space');
+      else node.setAttributeNS(xmlNS, 'xml:space', space);
+    }
+    state.docxZip.file('word/document.xml', xml);
+    return state.docxZip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  }
+
+  function exportPdf() {
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+    const M = 20, Wd = 210 - 2 * M, H = 297;
+    let y = M;
+    const clean = (t) => t.replace(/[  ]/g, ' ');
+    for (const b of state.blocks) {
+      if (b.kind === 'break') { pdf.addPage(); y = M; continue; }
+      const text = clean(newBlockText(b));
+      const heading = b.kind === 'h';
+      pdf.setFont('helvetica', heading ? 'bold' : 'normal');
+      pdf.setFontSize(heading ? 14 : 11);
+      const lh = heading ? 6.6 : 5.4;
+      const lines = pdf.splitTextToSize(text || ' ', Wd);
+      if (heading && y + lh * (lines.length + 2) > H - M) { pdf.addPage(); y = M; }
+      for (const line of lines) {
+        if (y + lh > H - M) { pdf.addPage(); y = M; }
+        pdf.text(line, M, y + lh * 0.75);
+        y += lh;
+      }
+      y += heading ? 2.5 : 3.2;
+    }
+    return pdf.output('blob');
+  }
+
+  function plainText() {
+    return state.blocks.filter((b) => b.kind !== 'break').map(newBlockText).join(state.source.kind === 'text' ? '\n' : '\n\n');
+  }
+
+  async function download() {
+    const btn = $('downloadBtn');
+    btn.disabled = true;
+    try {
+      let data, filename;
+      const base = state.source.kind === 'text' && !state.source.name.includes('.') ? 'texte' : baseName(state.source.name);
+      if (state.source.kind === 'docx') { data = await exportDocx(); filename = `${base} (humanisé).docx`; }
+      else if (state.source.kind === 'pdf') { data = exportPdf(); filename = `${base} (humanisé).pdf`; }
+      else { data = plainText(); filename = `${base} (humanisé).${state.source.ext === 'md' ? 'md' : 'txt'}`; }
+      if (!downloads) throw { code: 'unavailable' };
+      await downloads.save({ filename, data });
+      $('exportNote').textContent = `Fichier « ${filename} » enregistré.`;
+    } catch (e) {
+      const code = e && e.code;
+      $('exportNote').textContent = code === 'declined' ? 'Téléchargement annulé.'
+        : code === 'unavailable' ? 'Le téléchargement n’est pas possible ici : utilisez « Copier le texte ».'
+        : `Téléchargement impossible : ${(e && e.message) || code || e}`;
+    } finally { btn.disabled = false; }
+  }
+
+  async function copyText() {
+    const text = state.humanized ? plainText() : state.blocks.map((b) => b.text).join('\n');
+    try { await navigator.clipboard.writeText(text); $('exportNote').textContent = 'Texte copié.'; }
+    catch (e) {
+      const ta = $('input');
+      ta.readOnly = false; ta.value = text; ta.focus(); ta.select();
+      $('exportNote').textContent = 'Copie automatique refusée : le texte est sélectionné dans l’onglet « Texte ou fichier », copiez-le à la main.';
+      selectView('edit');
+    }
+  }
+
+  // ---------------------------------------------------------------- rendu
+  function renderVerdict() {
+    const g = state.analyzed ? state.globalScore : null;
+    const ring = $('ring');
+    if (g === null || g === undefined) {
+      ring.style.setProperty('--p', state.stats ? state.stats.score : 0);
+      ring.style.setProperty('--ring', 'var(--muted)');
+      $('pct').textContent = '—';
+      $('verdict').textContent = 'Pas encore analysé';
+      $('verdictSub').textContent = sample ? 'Lancez l’analyse pour obtenir le pourcentage d’IA.' : 'Score statistique seul affiché ci-dessous.';
+    } else {
+      ring.style.setProperty('--p', g);
+      ring.style.setProperty('--ring', g >= 70 ? 'var(--ai)' : g >= 40 ? 'var(--mix)' : 'var(--human)');
+      $('pct').textContent = `${g} %`;
+      $('verdict').textContent = g >= 70 ? 'Très probablement généré par IA' : g >= 40 ? 'Probablement en partie généré par IA' : g >= 20 ? 'Plutôt écrit par un humain' : 'Écrit par un humain';
+      $('verdictSub').textContent = `Avis de Claude ${Math.round(state.claudeScore)} % · signaux statistiques ${state.stats ? state.stats.score : '—'} %. Estimation, pas une preuve.`;
+    }
+    const sents = allSents().filter((s) => s.p !== null);
+    const counts = {};
+    for (const s of sents) for (const k of s.c || []) counts[k] = (counts[k] || 0) + 1;
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    $('catBox').hidden = !top.length;
+    $('cats').replaceChildren(...top.map(([k, n]) => {
+      const li = document.createElement('li');
+      const l = document.createElement('span'); l.textContent = CATS[k];
+      const v = document.createElement('b'); v.textContent = `${n} phrase${n > 1 ? 's' : ''}`;
+      li.append(l, v); return li;
+    }));
+    $('nAi').textContent = sents.filter((s) => s.p >= 70).length;
+    $('nMix').textContent = sents.filter((s) => s.p >= 40 && s.p < 70).length;
+    $('nHum').textContent = sents.filter((s) => s.p < 40).length;
+  }
+
+  function sentenceSpan(s, mode) {
+    const span = document.createElement('span');
+    span.className = 's';
+    span.dataset.id = s.id;
+    if (mode === 'human' && s.newText) {
+      span.classList.add('changed');
+      span.textContent = s.newText;
+      span.title = 'Réécrite — touchez pour voir l’original';
+    } else {
+      span.textContent = s.text;
+      if (s.p !== null) { const c = cls(s.p); if (c) span.classList.add(c); span.title = `${s.p} % IA — ${s.r}`; }
+    }
+    if (state.selected === s.id) span.classList.add('sel');
+    return span;
+  }
+
+  function renderDoc() {
+    const view = $('docView');
+    view.replaceChildren();
+    const mode = state.view;
+    let pageNo = 1;
+    for (const b of state.blocks) {
+      if (b.kind === 'break') {
+        pageNo = b.page;
+        const d = document.createElement('div'); d.className = 'page-break';
+        const s = document.createElement('span'); s.textContent = `page ${pageNo}`; d.appendChild(s);
+        view.appendChild(d); continue;
+      }
+      const el = document.createElement(b.kind === 'h' ? 'h3' : 'p');
+      if (!b.text.trim()) { el.className = 'empty'; view.appendChild(el); continue; }
+      let pos = 0;
+      for (const s of b.sents) {
+        if (s.start > pos) el.appendChild(document.createTextNode(b.text.slice(pos, s.start)));
+        el.appendChild(sentenceSpan(s, mode));
+        pos = s.end;
+      }
+      if (pos < b.text.length) el.appendChild(document.createTextNode(b.text.slice(pos)));
+      view.appendChild(el);
+    }
+    $('legend').hidden = mode === 'human';
+  }
+
+  function renderFlagged() {
+    const list = $('flagged');
+    list.replaceChildren();
+    const items = allSents().filter((s) => s.p !== null && s.p >= 40).sort((a, b) => b.p - a.p);
+    $('flaggedPanel').hidden = !state.analyzed;
+    if (!items.length) {
+      const li = document.createElement('li'); li.className = 'note'; li.textContent = 'Aucun passage suspect.'; list.appendChild(li); return;
+    }
+    for (const s of items.slice(0, 80)) {
+      const li = document.createElement('li');
+      const b = document.createElement('button'); b.type = 'button';
+      const pill = document.createElement('span'); pill.className = `pill ${pillCls(s.p)}`; pill.textContent = `${s.p} %`;
+      const t = document.createElement('span'); t.textContent = s.text.length > 140 ? s.text.slice(0, 137) + '…' : s.text;
+      b.append(pill, t);
+      b.addEventListener('click', () => selectSentence(s.id, true));
+      li.appendChild(b); list.appendChild(li);
+    }
+  }
+
+  function renderDetail() {
+    const s = allSents().find((x) => x.id === state.selected);
+    $('detailPanel').hidden = !s;
+    if (!s) return;
+    const d = $('detail');
+    d.replaceChildren();
+    const head = document.createElement('div');
+    const pill = document.createElement('span');
+    pill.className = `score pill ${s.p === null ? 'h' : pillCls(s.p)}`;
+    pill.textContent = s.p === null ? 'non évaluée' : `${s.p} % IA`;
+    head.appendChild(pill);
+    d.appendChild(head);
+    const q = document.createElement('blockquote'); q.textContent = s.text; d.appendChild(q);
+    if (s.c && s.c.length) {
+      const chips = document.createElement('div'); chips.className = 'chips';
+      for (const k of s.c) { const c = document.createElement('span'); c.className = 'chip'; c.textContent = CATS[k]; chips.appendChild(c); }
+      d.appendChild(chips);
+    }
+    if (s.r) { const r = document.createElement('p'); r.style.margin = '0'; r.textContent = s.r; d.appendChild(r); }
+    if (s.newText) {
+      const h = document.createElement('p'); h.style.margin = '10px 0 4px'; h.innerHTML = '<b>Réécrite :</b>'; d.appendChild(h);
+      const q2 = document.createElement('blockquote'); q2.textContent = s.newText; d.appendChild(q2);
+      const undo = document.createElement('button'); undo.type = 'button'; undo.className = 'btn link'; undo.textContent = 'Garder la phrase d’origine';
+      undo.addEventListener('click', () => { s.newText = null; renderAll(); });
+      d.appendChild(undo);
+    }
+  }
+
+  function renderHumanizePanel() {
+    $('humanizePanel').hidden = !state.analyzed;
+    const n = targets().length;
+    $('thresholdOut').textContent = `${$('threshold').value} %`;
+    $('humanizeCount').textContent = n ? `${n} phrase${n > 1 ? 's' : ''} sera${n > 1 ? 'ont' : ''} réécrite${n > 1 ? 's' : ''} ; le reste ne bouge pas.` : 'Aucune phrase au-dessus de ce seuil.';
+    $('humanizeBtn').disabled = !n;
+    $('humanizeBtn').textContent = state.humanized ? 'Refaire la réécriture' : 'Humaniser';
+    $('exportArea').hidden = !state.humanized;
+    const kind = state.source.kind;
+    $('downloadBtn').textContent = kind === 'docx' ? 'Télécharger le .docx' : kind === 'pdf' ? 'Télécharger le PDF' : `Télécharger le .${state.source.ext === 'md' ? 'md' : 'txt'}`;
+    if (!$('exportNote').dataset.touched) {
+      $('exportNote').textContent = kind === 'docx' ? 'Word : seules les phrases réécrites changent, la mise en forme est conservée.'
+        : kind === 'pdf' ? 'PDF : même texte et même découpage (titres, paragraphes, pages) ; la mise en page d’origine ne peut pas être reproduite à l’identique.'
+        : 'Même format que l’original, lignes conservées.';
+    }
+  }
+
+  function renderAll() {
+    $('resultArea').hidden = false;
+    $('tabHuman').hidden = !state.humanized;
+    for (const [id, v] of [['tabAnalysis', 'analysis'], ['tabHuman', 'human'], ['tabEdit', 'edit']]) $(id).setAttribute('aria-selected', String(state.view === v));
+    $('inputArea').hidden = state.view !== 'edit';
+    $('docView').hidden = state.view === 'edit';
+    if (state.view === 'edit') $('legend').hidden = true;
+    else renderDoc();
+    renderVerdict();
+    renderFlagged();
+    renderDetail();
+    renderHumanizePanel();
+  }
+
+  function selectView(v) { state.view = v; renderAll(); }
+
+  function selectSentence(id, scroll) {
+    state.selected = state.selected === id && !scroll ? null : id;
+    if (state.view === 'edit') state.view = state.humanized ? 'human' : 'analysis';
+    renderAll();
+    if (scroll) {
+      const el = $('docView').querySelector(`[data-id="${id}"]`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  function showError(msg) {
+    $('resultArea').hidden = false;
+    $('resultError').hidden = false;
+    $('resultError').textContent = msg;
+  }
+
+  function resetResults() {
+    state.analyzed = false; state.humanized = false; state.selected = null; state.view = 'edit';
+    state.claudeScore = null; state.globalScore = null;
+    delete $('exportNote').dataset.touched;
+    $('resultArea').hidden = true;
+    $('detailPanel').hidden = true;
+    $('flaggedPanel').hidden = true;
+    $('humanizePanel').hidden = true;
+    $('inputArea').hidden = false;
+    renderVerdict();
+  }
+
+  function updateCount() {
+    const n = $('input').value.length;
+    $('charCount').textContent = n ? `${n.toLocaleString('fr-FR')} caractères` : '';
+  }
+
+  // ---------------------------------------------------------------- événements
+  $('input').value = EXAMPLE;
+  fromText(EXAMPLE, 'exemple', 'txt');
+  buildSentences();
+  computeStats();
+  updateCount();
+
+  $('input').addEventListener('input', () => {
+    state.isExample = false;
+    $('exampleBadge').hidden = true;
+    fromText($('input').value, state.source.kind === 'text' ? state.source.name : 'texte', 'txt');
+    buildSentences();
+    resetResults();
+    computeStats();
+    updateCount();
+  });
+
+  $('analyzeBtn').addEventListener('click', () => {
+    if (!sample) { $('noClaude').hidden = false; $('settingsPanel').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if (state.source.kind === 'text' && !$('input').readOnly) { fromText($('input').value, state.source.name, state.source.ext); buildSentences(); computeStats(); }
+    state.view = 'analysis';
+    state.humanized = false;
+    allSents().forEach((s) => { s.newText = null; });
+    renderAll();
+    analyze();
+  });
+  $('clearBtn').addEventListener('click', () => {
+    $('input').readOnly = false; $('input').value = ''; $('fileName').hidden = true; $('file').value = '';
+    $('exampleBadge').hidden = true; state.isExample = false;
+    fromText('', 'texte', 'txt'); buildSentences(); resetResults(); computeStats(); updateCount(); $('input').focus();
+  });
+  $('stopBtn').addEventListener('click', () => { if (ctl) ctl.abort(); });
+  $('humanizeBtn').addEventListener('click', humanize);
+  $('threshold').addEventListener('input', renderHumanizePanel);
+  $('downloadBtn').addEventListener('click', () => { $('exportNote').dataset.touched = '1'; download(); });
+  $('copyBtn').addEventListener('click', () => { $('exportNote').dataset.touched = '1'; copyText(); });
+  $('reanalyzeBtn').addEventListener('click', () => {
+    // Le texte humanisé devient le nouveau document (le fichier d'origine sert toujours pour l'export).
+    for (const b of state.blocks) {
+      if (b.kind === 'break' || !b.sents || !b.sents.some((s) => s.newText)) continue;
+      if (b.docx) exportDocxBlock(b);
+      b.text = newBlockText(b);
+    }
+    buildSentences(); computeStats();
+    state.humanized = false; state.view = 'analysis'; renderAll(); analyze();
+  });
+  // Ré-analyse d'un .docx : les phrases réécrites sont inscrites dans le XML pour de bon.
+  function exportDocxBlock(b) {
+    applyDocxBlock(b, null);
+    let pos = 0;
+    for (const part of b.docx.parts) {
+      const len = part.node ? part.node.textContent.length : 1;
+      part.start = pos; part.end = pos + len; pos += len;
+    }
+  }
+
+  $('tabAnalysis').addEventListener('click', () => selectView('analysis'));
+  $('tabHuman').addEventListener('click', () => selectView('human'));
+  $('tabEdit').addEventListener('click', () => selectView('edit'));
+  $('docView').addEventListener('click', (e) => {
+    const s = e.target.closest('.s');
+    if (s) selectSentence(s.dataset.id, false);
+  });
+
+  $('file').addEventListener('change', () => { const f = $('file').files[0]; if (f) loadFile(f); });
+  const drop = $('drop');
+  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', (e) => {
+    e.preventDefault(); drop.classList.remove('over');
+    const f = e.dataTransfer.files[0]; if (f) loadFile(f);
+  });
+
+  try { $('styleSample').value = localStorage.getItem('detecteur.style') || ''; } catch (e) {}
+  $('styleSample').addEventListener('input', () => { try { localStorage.setItem('detecteur.style', $('styleSample').value); } catch (e) {} });
+
+  // ---------------------------------------------------------------- Claude (API Anthropic, SDK officiel)
+  const SDK_URL = 'https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.8.0/+esm';
+  let sdkPromise = null;
+  const loadSdk = () => (sdkPromise ||= import(SDK_URL).then((m) => m.default || m.Anthropic));
+  const getKey = () => { try { return localStorage.getItem('detecteur.apiKey') || ''; } catch (e) { return ''; } };
+  const getModel = () => { try { return localStorage.getItem('detecteur.model') || 'claude-opus-5-5'; } catch (e) { return 'claude-opus-5-5'; } };
+
+  // Extrait la valeur JSON d'une réponse (réponse entière, bloc ```…```, ou du premier { au dernier }).
+  function parseJson(text) {
+    const t = text.trim();
+    try { return JSON.parse(t); } catch (e) {}
+    const fence = /```(?:json)?\s*([\s\S]*?)```/.exec(t);
+    if (fence) { try { return JSON.parse(fence[1]); } catch (e) {} }
+    const a = t.search(/[[{]/), z = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']'));
+    if (a >= 0 && z > a) { try { return JSON.parse(t.slice(a, z + 1)); } catch (e) {} }
+    throw { code: 'invalid_json' };
+  }
+
+  async function askJson(prompt, opts = {}) {
+    const key = getKey();
+    if (!key) throw { code: 'no_key' };
+    let Anthropic;
+    try { Anthropic = await loadSdk(); } catch (e) { throw { code: 'sdk_unavailable' }; }
+    const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true, maxRetries: 2 });
+    try {
+      const stream = client.beta.messages.stream({
+        model: getModel(),
+        max_tokens: 64000,
+        thinking: { type: 'adaptive' },
+        output_config: { effort: 'high' },
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        messages: [{ role: 'user', content: prompt + '\n\nRéponds uniquement avec le JSON demandé, sans texte autour.' }],
+      }, { signal: opts.signal });
+      const msg = await stream.finalMessage();
+      if (msg.stop_reason === 'refusal') throw { code: 'refused' };
+      if (msg.stop_reason === 'max_tokens') throw { code: 'too_long' };
+      const text = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+      if (!text.trim()) throw { code: 'empty_completion' };
+      return parseJson(text);
+    } catch (e) {
+      if (e && e.code && !(e instanceof Error)) throw e;
+      if (e instanceof Anthropic.APIUserAbortError || (e && e.name === 'AbortError')) throw { code: 'cancelled' };
+      if (e instanceof Anthropic.AuthenticationError) throw { code: 'bad_key' };
+      if (e instanceof Anthropic.PermissionDeniedError) throw { code: 'forbidden', message: e.message };
+      if (e instanceof Anthropic.RateLimitError) throw { code: 'rate_limited' };
+      if (e instanceof Anthropic.BadRequestError) throw { code: /credit/i.test(e.message) ? 'no_credit' : 'bad_request', message: e.message };
+      if (e instanceof Anthropic.APIConnectionError) throw { code: 'network' };
+      if (e instanceof Anthropic.APIError) throw { code: 'upstream_error', message: e.message };
+      throw { code: 'upstream_error', message: (e && e.message) || String(e) };
+    }
+  }
+  Object.assign(ERRORS, {
+    no_key: 'Ajoutez d’abord votre clé API Anthropic dans Réglages.',
+    bad_key: 'Clé API refusée par Anthropic : vérifiez-la dans Réglages.',
+    forbidden: 'Cette clé API n’a pas accès à ce modèle.',
+    no_credit: 'Crédit API épuisé : ajoutez du crédit sur console.anthropic.com (Billing).',
+    rate_limited: 'Trop de demandes d’un coup : attendez une minute puis réessayez.',
+    network: 'Connexion à Anthropic impossible : vérifiez Internet.',
+    sdk_unavailable: 'Le module Anthropic n’a pas pu se charger : vérifiez Internet et rechargez la page.',
+    too_long: 'Réponse trop longue : découpez le document en plusieurs parties.',
+    bad_request: 'Requête refusée par Anthropic.',
+  });
+
+  function refreshEngine() {
+    const has = !!getKey();
+    sample = has ? { json: askJson } : null;
+    $('noClaude').hidden = has;
+    $('keyStatus').textContent = has ? 'Clé enregistrée sur cet appareil.' : 'Aucune clé enregistrée.';
+    $('keyStatus').className = 'key-status' + (has ? ' ok' : '');
+    renderVerdict();
+    if (state.analyzed) renderHumanizePanel();
+  }
+  $('saveKey').addEventListener('click', () => {
+    const v = $('apiKey').value.trim();
+    if (!/^sk-ant-/.test(v)) { $('keyStatus').textContent = 'Une clé Anthropic commence par « sk-ant- ».'; $('keyStatus').className = 'key-status err'; return; }
+    try { localStorage.setItem('detecteur.apiKey', v); } catch (e) {}
+    $('apiKey').value = '';
+    refreshEngine();
+  });
+  $('forgetKey').addEventListener('click', () => { try { localStorage.removeItem('detecteur.apiKey'); } catch (e) {} refreshEngine(); });
+  $('model').value = getModel();
+  $('model').addEventListener('change', () => { try { localStorage.setItem('detecteur.model', $('model').value); } catch (e) {} });
+
+  // Téléchargement classique du navigateur (même interface que la page Claude).
+  downloads = {
+    save: async ({ filename, data }) => {
+      const blob = data instanceof Blob ? data : new Blob([data], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      // Nom sans accents : certains navigateurs remplacent sinon le nom par « download ».
+      a.download = filename.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w .()-]/g, '_');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      return { status: 'saved' };
+    },
+  };
+
+  // ---------------------------------------------------------------- écrire un texte
+  async function writeText() {
+    const brief = $('wBrief').value.trim();
+    if (!brief) { $('wBrief').focus(); return; }
+    if (!sample) { $('noClaude').hidden = false; $('settingsPanel').scrollIntoView({ behavior: 'smooth' }); return; }
+    ctl = new AbortController();
+    $('writeBtn').disabled = true;
+    setProgress('Écriture par Claude… (jusqu’à une minute)', 0.3);
+    const style = ($('styleSample').value || '').trim().slice(0, 4000);
+    const prompt = `Écris un texte prêt à envoyer, comme l'écrirait une vraie personne.
+Type : ${$('wKind').value}. Langue : ${$('wLang').value}. Registre : ${$('wTone').value || 'celui qui convient au type et au destinataire'}.
+Demande de l'utilisateur :
+<<<
+${brief}
+>>>
+N'invente aucun fait, aucun chiffre, aucun nom ni aucune source qui ne figure pas dans la demande. S'il manque une information indispensable, écris le texte sans elle plutôt que d'inventer ; jamais de placeholder comme [Nom].
+Évite tous les tics de cette grille :
+${AI_SIGNS}
+
+${REWRITE_RULES}
+${style ? `Style à imiter en priorité (longueur des phrases, niveau de langue, ponctuation, expressions) :
+<<<
+${style}
+>>>` : ''}
+Pas de titre ni de mise en forme Markdown (sauf si le type l'exige vraiment), pas de commentaire autour du texte.
+Réponds uniquement avec ce JSON : {"texte":"le texte complet, paragraphes séparés par \\n\\n"}`;
+    try {
+      const res = await sample.json(prompt, { signal: ctl.signal });
+      const text = res && typeof res.texte === 'string' ? res.texte.trim() : '';
+      if (!text) throw { code: 'empty_completion' };
+      $('input').readOnly = false;
+      $('fileName').hidden = true; $('file').value = '';
+      $('exampleBadge').hidden = true; state.isExample = false;
+      $('input').value = text;
+      fromText(text, 'texte', 'txt'); buildSentences(); resetResults(); computeStats(); updateCount();
+      $('writeBox').open = false;
+      setProgress('Texte écrit : il est dans la zone ci-dessous', 1); $('stopBtn').hidden = true;
+      setTimeout(endProgress, 1500);
+      $('input').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (e) {
+      endProgress();
+      if (e && e.code === 'cancelled') return;
+      showError(errText(e));
+      $('resultArea').hidden = false; $('docView').hidden = true; $('legend').hidden = true;
+    } finally { $('writeBtn').disabled = false; ctl = null; }
+  }
+  $('writeBtn').addEventListener('click', writeText);
+
+  refreshEngine();
+
+  // export pour les tests
+  window.__detecteur = { state, segment, exportDocx, exportPdf, plainText, newBlockText };
+})();
+</script>
+
+</body>
+</html>
