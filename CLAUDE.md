@@ -284,6 +284,8 @@ Retranscrit depuis la photo de la carte physique de la boutique + précisions de
 (Sur la carte physique, ces prix sont affichés à côté des milkshakes ; l'utilisateur a demandé de les appliquer à toutes les boissons préparées. Garde-les par catégorie dans la config pour pouvoir les différencier plus tard.)
 
 ### 8.2 Smoothies (14) — taille obligatoire
+> **Mise à jour 11/12/2026 (utilisateur) : prix des smoothies = Petit 6,95 € · Moyen 7,50 € · Grand 7,95 €.** Bubble Tea, Milkshakes et Jus Frais restent à 6,50 / 6,75 / 6,95 (§8.1).
+
 | Nom | Composition |
 |---|---|
 | Tahiti | Mangue, papaye, passion, banane, jus de pomme |

@@ -32,7 +32,7 @@ describe('panier', () => {
     cart = addToCart(cart, tahiti, id);
     expect(cart).toHaveLength(2);
     expect(cartCount(cart)).toBe(3);
-    expect(cartTotal(cart)).toBe(585 + 675 * 2);
+    expect(cartTotal(cart)).toBe(585 + 750 * 2);
   });
 
   it('suppléments dans un ordre différent = même article', () => {
@@ -51,7 +51,7 @@ describe('panier', () => {
     let cart = addToCart([], tahiti, id);
     const lid = cart[0]!.lineId;
     cart = setQuantity(cart, lid, 3);
-    expect(cartTotal(cart)).toBe(2025);
+    expect(cartTotal(cart)).toBe(2250);
     cart = setQuantity(cart, lid, 0);
     expect(cart).toHaveLength(0);
     cart = addToCart([], tahiti, id);

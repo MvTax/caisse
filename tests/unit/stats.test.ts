@@ -32,7 +32,7 @@ function order(
 
 // Fixture : 3 commandes le 22/11 (Paris), 1 le 21/11.
 const orders: Order[] = [
-  // 22/11 10:15 Paris (09:15 UTC) — 2 Tahiti M + 1 Tahiti G, carte. 675*2 + 695 = 2045
+  // 22/11 10:15 Paris (09:15 UTC) — 2 Tahiti M + 1 Tahiti G, carte. 750*2 + 795 = 2295
   order(
     '2026-11-22T09:15:00Z',
     [
@@ -97,16 +97,16 @@ describe('computeStats sur la journée du 22/11', () => {
   const s = computeStats(MENU, filterOrders(orders, periodRange('today', now)));
 
   it('KPI', () => {
-    expect(s.revenue).toBe(2045 + 1255 + 980);
+    expect(s.revenue).toBe(2295 + 1255 + 980);
     expect(s.orderCount).toBe(3);
     expect(s.doneCount).toBe(1);
     expect(s.itemCount).toBe(3 + 3 + 2);
-    expect(s.avgBasket).toBe(1427); // 4280 / 3 = 1426,67 → 1427
+    expect(s.avgBasket).toBe(1510); // 4530 / 3
     expect(s.itemsPerOrderX10).toBe(27); // 8/3 = 2,7
   });
 
   it('paiement', () => {
-    expect(s.payment.card).toEqual({ count: 1, revenue: 2045 });
+    expect(s.payment.card).toEqual({ count: 1, revenue: 2295 });
     expect(s.payment.cash).toEqual({ count: 2, revenue: 2235 });
     expect(s.cashCollected).toBe(2235);
   });
@@ -114,7 +114,7 @@ describe('computeStats sur la journée du 22/11', () => {
   it('par produit avec détail par taille', () => {
     const tahiti = s.byProduct.find((p) => p.name === 'Tahiti')!;
     expect(tahiti.qty).toBe(3);
-    expect(tahiti.revenue).toBe(2045);
+    expect(tahiti.revenue).toBe(2295);
     expect(tahiti.bySize).toEqual({ Moyen: 2, Grand: 1 });
     expect(s.byProduct[0]!.name).toBe('Tahiti');
     expect(s.byProduct.map((p) => p.name)).toContain('Crêpe Sucre');

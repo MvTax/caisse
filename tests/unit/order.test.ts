@@ -54,8 +54,8 @@ describe('createOrder', () => {
     expect(order.number).toBe(12);
     expect(counters.lastNumber).toBe(12);
     expect(order.bipper).toBe('7');
-    expect(order.total).toBe(1260);
-    expect(order.payment).toEqual({ method: 'cash', cashGiven: 2000, change: 740 });
+    expect(order.total).toBe(1335); // Tahiti M 7,50 + gaufre 5,85
+    expect(order.payment).toEqual({ method: 'cash', cashGiven: 2000, change: 665 });
     expect(order.status).toBe('pending');
   });
 

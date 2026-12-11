@@ -5,7 +5,15 @@ import { minPrice, priceItem, PricingError } from '../../src/domain/pricing';
 const cat = (id: string) => MENU.categories.find((c) => c.id === id)!;
 
 describe('priceItem', () => {
-  it.each(['smoothies', 'bubble', 'milkshake', 'jus'])('%s : 650 / 675 / 695', (id) => {
+  it('smoothies : 695 / 750 / 795 (prix du 11/12/2026)', () => {
+    const c = cat('smoothies');
+    const productId = c.products[0]!.id;
+    expect(priceItem(MENU, c, { productId, sizeId: 'petit' }).unitPrice).toBe(695);
+    expect(priceItem(MENU, c, { productId, sizeId: 'moyen' }).unitPrice).toBe(750);
+    expect(priceItem(MENU, c, { productId, sizeId: 'grand' }).unitPrice).toBe(795);
+  });
+
+  it.each(['bubble', 'milkshake', 'jus'])('%s : 650 / 675 / 695 (inchangés)', (id) => {
     const c = cat(id);
     const productId = c.products[0]!.id;
     expect(priceItem(MENU, c, { productId, sizeId: 'petit' }).unitPrice).toBe(650);
@@ -86,7 +94,8 @@ describe('priceItem', () => {
 
 describe('minPrice (sous-titres des tuiles)', () => {
   it('dès …', () => {
-    expect(minPrice(cat('smoothies'))).toBe(650);
+    expect(minPrice(cat('smoothies'))).toBe(695);
+    expect(minPrice(cat('bubble'))).toBe(650);
     expect(minPrice(cat('softs'))).toBe(220);
     expect(minPrice(cat('glaces'))).toBe(350);
     expect(minPrice(cat('crepes'))).toBe(395);

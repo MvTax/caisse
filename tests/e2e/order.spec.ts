@@ -25,10 +25,10 @@ test('commande complète multi-articles en espèces → liste → détail → te
   await page.goto('/');
   await expect(page.getByText('Commander', { exact: false }).first()).toBeVisible();
 
-  // 1. Smoothie Tahiti Moyen (6,75 €)
+  // 1. Smoothie Tahiti Moyen (7,50 €)
   await addSmoothie(page, 'Tahiti', 'Moyen');
   await expect(page.getByRole('heading', { name: 'Panier' })).toBeVisible();
-  await expect(page.getByTestId('cart-total')).toHaveText('6,75 €');
+  await expect(page.getByTestId('cart-total')).toHaveText('7,50 €');
 
   // 2. Gaufre Chocolat + Oreo + Chantilly, sur place (5,85 €)
   await page.getByRole('button', { name: /^＋ Ajouter/ }).click();
@@ -43,7 +43,7 @@ test('commande complète multi-articles en espèces → liste → détail → te
   await page.getByRole('button', { name: /^Continuer/ }).click();
   await expect(page.getByRole('heading', { name: 'Sur place ou à emporter ?' })).toBeVisible();
   await page.getByRole('button', { name: /Sur place/ }).click();
-  await expect(page.getByTestId('cart-total')).toHaveText('12,60 €');
+  await expect(page.getByTestId('cart-total')).toHaveText('13,35 €');
 
   // 3. Glace Pot Grand (4,50 €)
   await page.getByRole('button', { name: /^＋ Ajouter/ }).click();
@@ -58,18 +58,18 @@ test('commande complète multi-articles en espèces → liste → détail → te
   await page.getByRole('button', { name: /^Boissons/ }).click();
   await page.getByRole('button', { name: /^Sodas & Eau/ }).click();
   await page.getByRole('button', { name: /^Bouteille d'eau/ }).click();
-  await expect(page.getByTestId('cart-total')).toHaveText('19,30 €');
+  await expect(page.getByTestId('cart-total')).toHaveText('20,05 €');
 
   // Quantité : 2 bouteilles d'eau → 21,50 €
   await page
     .getByRole('group', { name: "Quantité de Bouteille d'eau" })
     .getByRole('button', { name: 'Ajouter un' })
     .click();
-  await expect(page.getByTestId('cart-total')).toHaveText('21,50 €');
+  await expect(page.getByTestId('cart-total')).toHaveText('22,25 €');
 
   // Encaissement : espèces 50 € → rendu 28,50 €
   await page.getByRole('button', { name: /^Valider · 5 articles/ }).click();
-  await expect(page.getByTestId('checkout-total')).toHaveText('21,50 €');
+  await expect(page.getByTestId('checkout-total')).toHaveText('22,25 €');
   const validate = page.getByRole('button', { name: /Valider la commande/ });
   await expect(validate).toBeDisabled();
   await page.getByRole('radio', { name: /Espèces/ }).click();
@@ -77,7 +77,7 @@ test('commande complète multi-articles en espèces → liste → détail → te
   await expect(page.getByTestId('change')).toContainText('Manque');
   await page.getByRole('button', { name: '50 €' }).click();
   await expect(page.getByTestId('change')).toContainText('À rendre');
-  await expect(page.getByTestId('change')).toContainText('28,50 €');
+  await expect(page.getByTestId('change')).toContainText('27,75 €');
   await expect(page.getByTestId('change')).toContainText('1 × 20 €');
   await expect(validate).toBeDisabled(); // pas encore de bipper
   await page.getByRole('radio', { name: 'Bipper 13' }).click();
@@ -92,7 +92,7 @@ test('commande complète multi-articles en espèces → liste → détail → te
   await page.getByRole('button', { name: /^Commandes/ }).click();
   const row = page.getByTestId('order-row').first();
   await expect(row).toContainText('Tahiti M');
-  await expect(row).toContainText('21,50 €');
+  await expect(row).toContainText('22,25 €');
   await expect(row.getByLabel('Bipper 13')).toBeVisible();
 
   // Détail puis terminer
@@ -100,7 +100,7 @@ test('commande complète multi-articles en espèces → liste → détail → te
   const sheet = page.getByRole('dialog', { name: 'Commande 1' });
   await expect(sheet).toContainText('Glace Pot Grand');
   await expect(sheet).toContainText("2× Bouteille d'eau");
-  await expect(sheet).toContainText('28,50 €');
+  await expect(sheet).toContainText('27,75 €');
   await sheet.getByRole('button', { name: /Terminer/ }).click();
   await expect(page.getByRole('heading', { name: 'Terminées aujourd’hui (1)' })).toBeVisible();
 
@@ -112,7 +112,7 @@ test('commande complète multi-articles en espèces → liste → détail → te
   // Statistiques
   await page.getByRole('button', { name: 'Commander' }).click();
   await page.getByRole('button', { name: 'Statistiques' }).click();
-  await expect(page.getByTestId('kpi-revenue')).toHaveText('21,50 €');
+  await expect(page.getByTestId('kpi-revenue')).toHaveText('22,25 €');
 });
 
 test('sandwich : ajout direct sans étape ; panier conservé après rechargement', async ({

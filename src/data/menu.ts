@@ -131,7 +131,12 @@ export const MENU: Menu = {
       steps: ['product', 'size'],
       stepTitles: { product: 'Choisir le smoothie', size: 'Choisir la taille' },
       countLabel: ['recette', 'recettes'],
-      sizes: drinkSizes(),
+      // Prix des smoothies changés par l'utilisateur le 11/12/2026.
+      sizes: [
+        { id: 'petit', label: 'Petit', price: 695 },
+        { id: 'moyen', label: 'Moyen', price: 750 },
+        { id: 'grand', label: 'Grand', price: 795 },
+      ],
       products: products([
         ['tahiti', 'Tahiti', 'Mangue, papaye, passion, banane, jus de pomme'],
         ['copacabana', 'Copacabana', 'Mangue, melon, ananas, jus de pomme'],
