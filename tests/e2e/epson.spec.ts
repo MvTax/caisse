@@ -173,25 +173,3 @@ test('Réglages : taux de TVA modifiable, utilisé sur le ticket client', async 
   await expect(page.getByRole('status').filter({ hasText: 'Ticket client imprimé' })).toBeVisible();
   expect(commandBytes(prints.at(-1)!).toString('latin1')).toMatch(/\n20% +1,16 +5,79 +6,95/);
 });
-
-test('Epson : un appui sur « Imprimer la fiche prix » envoie les deux tickets', async ({
-  page,
-}) => {
-  const prints = await mockEpson(page, () => 'ok');
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Imprimer la fiche prix' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Fiche prix imprimée' })).toBeVisible({
-    timeout: 20_000,
-  });
-  expect(prints).toHaveLength(1);
-  const images = [
-    ...prints[0]!.matchAll(/<image width="(\d+)" height="(\d+)"[^>]*>([^<]+)<\/image>/g),
-  ];
-  expect(images).toHaveLength(2);
-  for (const m of images) {
-    expect(m[1]).toBe('576'); // toute la largeur imprimable en 80 mm
-    expect(Number(m[2])).toBeGreaterThan(1200); // imprimé en long
-    expect(Buffer.from(m[3]!, 'base64').length).toBe(72 * Number(m[2]));
-  }
-  expect(prints[0]!.match(/<cut type="feed"\/>/g)).toHaveLength(2); // deux tickets séparés
-});

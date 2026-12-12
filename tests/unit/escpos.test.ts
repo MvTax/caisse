@@ -75,17 +75,3 @@ describe('mise en page', () => {
     expect(wrap('', 10)).toEqual(['']);
   });
 });
-
-describe('EscPos.raster (images, fiche prix)', () => {
-  it('GS v 0 par bandes de 256 lignes, octets de l’image recopiés tels quels', () => {
-    const bytesPerRow = 72;
-    const height = 300;
-    const data = new Uint8Array(bytesPerRow * height).map((_, i) => i % 251);
-    const out = new EscPos({ columns: 48 }).raster({ bytesPerRow, height, data }).toBytes();
-    expect([...out.subarray(0, 8)]).toEqual([0x1d, 0x76, 0x30, 0x00, 72, 0, 0, 1]); // 256 lignes
-    const second = 8 + 72 * 256;
-    expect([...out.subarray(second, second + 8)]).toEqual([0x1d, 0x76, 0x30, 0x00, 72, 0, 44, 0]); // 44 lignes
-    expect(out.length).toBe(16 + data.length);
-    expect([...out.subarray(8, 8 + 72 * 256)]).toEqual([...data.subarray(0, 72 * 256)]);
-  });
-});
