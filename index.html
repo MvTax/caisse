@@ -174,7 +174,7 @@
 
 <header>
   <h1>Testeur d'impression</h1>
-  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-12.6</span></p>
+  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-12.7</span></p>
   <p class="notice" id="bootError" hidden></p>
 </header>
 
@@ -1671,9 +1671,9 @@ Tél. 01 23 45 67 89</textarea>
 
   function netHelp() {
     const https = $('#epProto').value === 'https';
-    const items = [];
+    const items = ['<b>Regardez tout en haut de l\'iPhone</b> : il faut le symbole Wi-Fi. Si vous voyez <b>4G / 5G</b> à la place, l\'iPhone n\'est plus sur le Wi-Fi Mangos : Réglages → Wi-Fi → Mangos, puis retouchez le bouton.'];
     if (ONLINE && !https) items.push('Cette page est en HTTPS : Safari bloque les connexions HTTP. Choisissez <b>HTTPS</b>.');
-    if (https) items.push(`Ouvrez <a href="https://${esc(epIp())}/" target="_blank" rel="noopener">https://${esc(epIp())}</a> et acceptez l'avertissement de sécurité (voir « Première fois »), puis retestez.`);
+    if (https) items.push(`Ouvrez <a href="https://${esc(epIp())}/">https://${esc(epIp())}</a> et acceptez l'avertissement de sécurité (voir « Première fois »), puis revenez ici avec la flèche ‹ de Safari et retestez.`);
     items.push('Vérifiez que l\'iPhone est sur le même Wi-Fi que l\'imprimante, et que l\'IP est la bonne (page d\'état de l\'Epson).');
     items.push('Si la page de l\'imprimante s\'ouvre mais que le test échoue : la fonction « ePOS-Print » est peut-être désactivée dans ses réglages (Web Config).');
     return '<br>• ' + items.join('<br>• ');
@@ -1748,7 +1748,7 @@ Tél. 01 23 45 67 89</textarea>
   }
 
   // ---------- Test complet Epson + rapport copiable ----------
-  const TESTEUR_VERSION = '2026-12-12.6';
+  const TESTEUR_VERSION = '2026-12-12.7';
 
   function withTimeout(ms) {
     const ctrl = new AbortController();
