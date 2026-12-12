@@ -23,8 +23,9 @@ import {
   type PrintResponse,
 } from './bridgeClient';
 import type { RotaDay } from '../domain/rota';
-import type { EscPos } from './escpos';
-import { eposPrint, eposStatus } from './eposClient';
+import { EscPos } from './escpos';
+import { eposPrint, eposPrintImages, eposStatus } from './eposClient';
+import { renderPriceSign } from './priceSign';
 import {
   charsetTicket,
   crepeRotaTicket,
@@ -288,6 +289,35 @@ export async function printCustomerReceipt(
 }
 
 /** Fiche « changement des crêpes d'exposition » pour une semaine. */
+/**
+ * Fiche prix « Donuts 3,95€ » : deux tickets à coller (dessin + produit, puis prix).
+ * Epson : images ePOS-Print ; passerelle : images ESC/POS (GS v 0).
+ */
+export async function printPriceSign(): Promise<Result<PrintResponse>> {
+  const s = data.value.settings;
+  let rasters;
+  try {
+    rasters = await renderPriceSign(s.columns === 32 ? 384 : 576);
+  } catch (e) {
+    return { ok: false, error: { kind: 'bad-response', message: `Fiche prix : ${String(e)}` } };
+  }
+  if (!usesEpson()) {
+    const t = new EscPos({ columns: s.columns }).init().align('center');
+    for (const r of rasters) t.raster(r).cut(3);
+    return send(t, `fiche-prix-${Date.now()}`, 'Fiche prix', 1);
+  }
+  const r = await eposPrintImages(s.epsonIp, rasters);
+  printerStatus.value = r.ok
+    ? {
+        state: 'ok',
+        message: 'Imprimante OK',
+        health: printerStatus.value.health,
+        checkedAt: new Date(),
+      }
+    : statusFromError(r.error);
+  return r;
+}
+
 export async function printCrepeRota(days: RotaDay[]): Promise<Result<PrintResponse>> {
   const ticket = crepeRotaTicket({ columns: data.value.settings.columns, days });
   return send(ticket, `rota-${days[0]?.key ?? ''}-${Date.now()}`, 'Planning crepes', 1);

@@ -1,4 +1,7 @@
-import { data, menu, now } from '../app/state';
+import { useState } from 'preact/hooks';
+import { data, menu, now, showToast } from '../app/state';
+import { canPrint, printPriceSign } from '../printing/printService';
+import { PRICE_SIGN } from '../printing/priceSign';
 import { isChangeDay, mondayOf, personFor } from '../domain/rota';
 import { addDays, dayKey } from '../domain/time';
 import { push } from '../app/nav';
@@ -103,6 +106,41 @@ export function CrepeBanner() {
   );
 }
 
+/** Un seul bouton : imprime la fiche prix (deux tickets à coller l'un au-dessus de l'autre). */
+export function PriceSignButton() {
+  const [busy, setBusy] = useState(false);
+  const print = async () => {
+    if (busy) return;
+    if (!canPrint()) {
+      showToast('Impression impossible ici : voir Réglages → Impression', 'error');
+      return;
+    }
+    setBusy(true);
+    const r = await printPriceSign();
+    setBusy(false);
+    if (r.ok) showToast('🖨️ Fiche prix imprimée : collez le 1er ticket au-dessus du 2e');
+    else showToast(r.error.message, 'error');
+  };
+  return (
+    <button
+      type="button"
+      class="cart-banner crepe-banner"
+      aria-label="Imprimer la fiche prix"
+      disabled={busy}
+      onClick={() => void print()}
+    >
+      <span aria-hidden="true">🍩</span>
+      <span class="cart-banner-text">
+        {busy ? 'Impression…' : 'Imprimer la fiche prix'}
+        <small>
+          {PRICE_SIGN.name} {PRICE_SIGN.price}
+        </small>
+      </span>
+      <span class="cart-banner-go">🖨️</span>
+    </button>
+  );
+}
+
 export function Home() {
   const drinks = menu.categories.filter((c) => c.group === 'boissons');
   const others = menu.categories.filter((c) => c.group !== 'boissons');
@@ -139,6 +177,7 @@ export function Home() {
           ))}
         </div>
         <CrepeBanner />
+        <PriceSignButton />
       </main>
     </div>
   );

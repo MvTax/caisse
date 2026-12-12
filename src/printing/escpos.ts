@@ -135,6 +135,20 @@ export class EscPos {
     return this.raw(GS, 0x56, 66, Math.min(255, Math.max(0, feed)));
   }
 
+  /**
+   * Image noir et blanc (GS v 0), par bandes de 256 lignes de points.
+   * `data` : `bytesPerRow` octets par ligne, 1 = point noir, bit de poids fort à gauche.
+   */
+  raster(img: { bytesPerRow: number; height: number; data: Uint8Array }): this {
+    const { bytesPerRow: bw, height } = img;
+    for (let y0 = 0; y0 < height; y0 += 256) {
+      const rows = Math.min(256, height - y0);
+      this.raw(GS, 0x76, 0x30, 0x00, bw & 0xff, bw >> 8, rows & 0xff, rows >> 8);
+      for (const b of img.data.subarray(y0 * bw, (y0 + rows) * bw)) this.bytes.push(b);
+    }
+    return this;
+  }
+
   /** Ouverture du tiroir-caisse (ESC p 0 25 250). */
   openDrawer(): this {
     return this.raw(ESC, 0x70, 0, 25, 250);

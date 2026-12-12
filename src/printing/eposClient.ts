@@ -231,6 +231,33 @@ export function textPrintDoc(preview: PreviewLine[], copies: number, drawer: boo
   return `<epos-print xmlns="${EPOS_NS}">${inner.repeat(copies)}${pulse}</epos-print>`;
 }
 
+/** Images noir et blanc en éléments <image>, chacune suivie d'une coupe (un ticket par image). */
+export function imageDoc(images: { width: number; height: number; data: Uint8Array }[]): string {
+  let body = '<text align="center"/>';
+  for (const im of images) {
+    let bin = '';
+    for (let i = 0; i < im.data.length; i += 0x8000) {
+      bin += String.fromCharCode(...im.data.subarray(i, i + 0x8000));
+    }
+    body += `<image width="${im.width}" height="${im.height}" color="color_1" mode="mono">${btoa(bin)}</image><cut type="feed"/>`;
+  }
+  return `<epos-print xmlns="${EPOS_NS}">${body}</epos-print>`;
+}
+
+/** Imprime des images (fiche prix…), une coupe après chacune. */
+export async function eposPrintImages(
+  ip: string,
+  images: { width: number; height: number; data: Uint8Array }[],
+  opts: EposOptions = {},
+): Promise<Result<PrintResponse>> {
+  const t0 = Date.now();
+  const r = await eposSend(ip, imageDoc(images), { timeoutMs: 30000, ...opts });
+  if (!r.ok) return r;
+  if (!r.value.success) return { ok: false, error: responseError(r.value) };
+  const bytes = images.reduce((n, im) => n + im.data.length, 0);
+  return { ok: true, value: { ok: true, bytes, ms: Date.now() - t0 } };
+}
+
 /** Imprime un ticket (octets ESC/POS + aperçu pour la variante texte). */
 export async function eposPrint(
   ip: string,
