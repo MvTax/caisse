@@ -174,7 +174,7 @@
 
 <header>
   <h1>Testeur d'impression</h1>
-  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-12.5</span></p>
+  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-12.6</span></p>
   <p class="notice" id="bootError" hidden></p>
 </header>
 
@@ -184,6 +184,12 @@
       <button class="btn primary big fiche-btn" id="fichePrintBtn" type="button">🍩 Imprimer la fiche prix</button>
       <p class="help" style="margin:8px 0 0">Donuts 3,95€ · 2 tickets à coller</p>
       <ol class="diag" id="ficheOut"></ol>
+      <div id="ficheReport" hidden>
+        <textarea class="report" id="ficheReportText" rows="10" readonly></textarea>
+        <div class="actions" style="margin-top:8px">
+          <button class="btn primary" id="ficheCopy" type="button">📋 Copier le rapport</button>
+        </div>
+      </div>
     </div>
 
     <div class="card" id="epsonCard">
@@ -872,15 +878,58 @@ Tél. 01 23 45 67 89</textarea>
   }
 
   // Fiche prix validée (12/12/2026) : un bouton, deux tickets, un envoi Wi-Fi par ticket.
+  // Trois façons d'envoyer l'image ; en cas d'échec on passe à la suivante, et on retient
+  // celle qui marche pour les fois suivantes.
+  const b64 = (u8) => { let bin = ''; for (let k = 0; k < u8.length; k += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(k, k + 0x8000)); return btoa(bin); };
+  const FICHE_METHODS = {
+    image: {
+      label: 'image ePOS',
+      doc: ({ w, h, bytes }) => `<text align="center"/><image width="${w}" height="${h}" color="color_1" mode="mono">${b64(bytes)}</image><cut type="feed"/>`,
+    },
+    bandes: {
+      label: 'image en bandes de 256 lignes',
+      doc: ({ w, h, bw, bytes }) => {
+        let x = '<text align="center"/>';
+        for (let y0 = 0; y0 < h; y0 += 256) {
+          const rows = Math.min(256, h - y0);
+          x += `<image width="${w}" height="${rows}" color="color_1" mode="mono">${b64(bytes.subarray(y0 * bw, (y0 + rows) * bw))}</image>`;
+        }
+        return x + '<cut type="feed"/>';
+      },
+    },
+    escpos: {
+      label: 'commande ESC/POS (GS v 0)',
+      doc: ({ h, bw, bytes }) => {
+        const out = [0x1B, 0x40, 0x1B, 0x61, 0x01];
+        for (let y0 = 0; y0 < h; y0 += 256) {
+          const rows = Math.min(256, h - y0);
+          out.push(0x1D, 0x76, 0x30, 0x00, bw & 0xff, bw >> 8, rows & 0xff, rows >> 8);
+          for (let i = y0 * bw; i < (y0 + rows) * bw; i++) out.push(bytes[i]);
+        }
+        let hex = '';
+        for (const v of out) hex += v.toString(16).padStart(2, '0');
+        return `<command>${hex}</command><cut type="feed"/>`;
+      },
+    },
+  };
+
   async function printFichePrix() {
     const btn = $('#fichePrintBtn');
     $('#ficheOut').replaceChildren();
+    $('#ficheReport').hidden = true;
     saveEp();
     if (!epIp()) {
       report('warn', 'IP de l’Epson manquante', 'Saisissez-la dans la carte « Epson » juste en dessous.', [], '#ficheOut');
       return;
     }
     btn.disabled = true;
+    const log = [
+      '=== RAPPORT FICHE PRIX ===',
+      `Version testeur : ${TESTEUR_VERSION} · ${new Date().toLocaleString('fr-FR')}`,
+      `Navigateur : ${navigator.userAgent}`,
+      `Imprimante : ${$('#epProto').value}://${epIp()}`,
+    ];
+    let failures = 0;
     $('#posterName').value = 'Donuts';
     $('#posterPrice').value = '3,95€';
     $('#posterLayout').value = 'split';
@@ -888,25 +937,65 @@ Tél. 01 23 45 67 89</textarea>
     try {
       if (document.fonts && document.fonts.load) await document.fonts.load('900 100px AffichePrix').catch(() => {});
       if (!donutImg.complete || !donutImg.naturalWidth) await donutImg.decode().catch(() => {});
+      log.push(`Police chargée : ${document.fonts ? document.fonts.check('900 40px AffichePrix') : '?'} · dessin chargé : ${!!donutImg.naturalWidth}`);
       if (mode === 'poster') update();
-      const strips = posterStrips();
-      for (let i = 0; i < strips.length; i++) {
-        const done = pending(`Ticket ${i + 1} sur ${strips.length}…`, '#ficheOut');
-        const { w, h, bytes } = rasterOf(strips[i]);
-        let bin = '';
-        for (let k = 0; k < bytes.length; k += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(k, k + 0x8000));
-        const xml = `<epos-print xmlns="${EPOS_NS}"><text align="center"/><image width="${w}" height="${h}" color="color_1" mode="mono">${btoa(bin)}</image><cut type="feed"/></epos-print>`;
-        try {
-          const r = await eposSend(xml);
-          reportEposResult(done, r, `Ticket ${i + 1} imprimé`);
-          if (!r.success) break;
-        } catch (e) {
-          done('err', 'Imprimante injoignable', esc(e.message) + '.' + (e.kind === 'net' ? netHelp() : ''));
+      const rasters = posterStrips().map(rasterOf);
+      log.push(`Tickets : ${rasters.map((r) => `${r.w}x${r.h}`).join(' + ')}`);
+      let order = ['image', 'bandes', 'escpos'];
+      try {
+        const pref = localStorage.getItem('testeur.ficheMethod');
+        if (pref && FICHE_METHODS[pref]) order = [pref, ...order.filter((m) => m !== pref)];
+      } catch (e) {}
+      for (let i = 0; i < rasters.length; i++) {
+        let ok = false;
+        for (const m of order) {
+          const meth = FICHE_METHODS[m];
+          const done = pending(`Ticket ${i + 1} sur ${rasters.length} · ${meth.label}…`, '#ficheOut');
+          const t0 = performance.now();
+          const xml = `<epos-print xmlns="${EPOS_NS}">${meth.doc(rasters[i])}</epos-print>`;
+          try {
+            const r = await eposSend(xml, 45000);
+            const ms = Math.round(performance.now() - t0);
+            log.push(`[${r.success ? 'OK' : 'XX'}] ticket ${i + 1} · ${meth.label} · ${Math.round(xml.length / 1024)} Ko · ${ms} ms · success=${r.success} code=${r.code || '-'} status=${r.status}`);
+            if (r.success) {
+              reportEposResult(done, r, `Ticket ${i + 1} imprimé (${meth.label})`);
+              try { localStorage.setItem('testeur.ficheMethod', m); } catch (e) {}
+              order = [m, ...order.filter((x) => x !== m)];
+              ok = true;
+              break;
+            }
+            failures++;
+            done('warn', `Ticket ${i + 1} : ${meth.label} refusée, essai suivant`, esc(EPOS_CODES[r.code] || r.code || 'raison inconnue'));
+          } catch (e) {
+            failures++;
+            log.push(`[XX] ticket ${i + 1} · ${meth.label} · ${Math.round(xml.length / 1024)} Ko · ${Math.round(performance.now() - t0)} ms · ${e.message}`);
+            done('warn', `Ticket ${i + 1} : ${meth.label} a échoué, essai suivant`, esc(e.message));
+            // Imprimante vraiment injoignable : inutile d'essayer les autres façons.
+            if (e.kind === 'net' && /connexion impossible/.test(e.message)) {
+              try {
+                await eposSend(`<epos-print xmlns="${EPOS_NS}"/>`, 8000);
+                log.push('   (l’imprimante répond à une petite demande : c’est la taille de l’envoi qui pose problème)');
+              } catch (e2) {
+                log.push(`   (l’imprimante ne répond pas non plus à une petite demande : ${e2.message})`);
+                report('err', 'Imprimante injoignable', esc(e2.message) + '.' + netHelp(), [], '#ficheOut');
+                throw Object.assign(new Error('stop'), { stop: true });
+              }
+            }
+          }
+        }
+        if (!ok) {
+          report('err', `Ticket ${i + 1} : aucune façon d’envoyer n’a marché`, 'Copiez le rapport ci-dessous et envoyez-le.', [], '#ficheOut');
           break;
         }
       }
+    } catch (e) {
+      if (!e.stop) { log.push(`Erreur : ${e.message}`); report('err', 'Erreur', esc(e.message), [], '#ficheOut'); failures++; }
+      else failures++;
     } finally {
       btn.disabled = false;
+      log.push('=== FIN ===');
+      $('#ficheReportText').value = log.join('\n');
+      $('#ficheReport').hidden = failures === 0;
     }
   }
 
@@ -1550,9 +1639,9 @@ Tél. 01 23 45 67 89</textarea>
     $('#epOpen').href = epIp() ? `${$('#epProto').value}://${epIp()}/` : '#';
   }
 
-  async function eposSend(inner) {
+  async function eposSend(inner, timeoutMs = 20000) {
     const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 20000);
+    const t = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const r = await fetch(epUrl(), {
         method: 'POST',
@@ -1659,7 +1748,7 @@ Tél. 01 23 45 67 89</textarea>
   }
 
   // ---------- Test complet Epson + rapport copiable ----------
-  const TESTEUR_VERSION = '2026-12-12.5';
+  const TESTEUR_VERSION = '2026-12-12.6';
 
   function withTimeout(ms) {
     const ctrl = new AbortController();
@@ -1909,6 +1998,11 @@ Tél. 01 23 45 67 89</textarea>
   $('#epCopy').addEventListener('click', copyReport);
   $('#epWifi').addEventListener('click', epWifi);
   $('#fichePrintBtn').addEventListener('click', printFichePrix);
+  $('#ficheCopy').addEventListener('click', async () => {
+    const ta = $('#ficheReportText');
+    try { await navigator.clipboard.writeText(ta.value); $('#ficheCopy').textContent = '✅ Copié'; }
+    catch (e) { ta.focus(); ta.select(); $('#ficheCopy').textContent = 'Sélectionné : copiez-le'; }
+  });
   $('#posterPrintBtn').addEventListener('click', () => {
     $('#epsonCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
     epWifi();
