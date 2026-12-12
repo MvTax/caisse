@@ -173,7 +173,7 @@
 
 <header>
   <h1>Testeur d'impression</h1>
-  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-12.2</span></p>
+  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-12.3</span></p>
   <p class="notice" id="bootError" hidden></p>
 </header>
 
@@ -937,7 +937,28 @@ Tél. 01 23 45 67 89</textarea>
   }
 
   // ---------- Impression via le navigateur ----------
+  // Bouton « Imprimer » (AirPrint, PDF…) en mode affiche : l'affiche entière sur une feuille A4 paysage.
+  // On réutilise les images de l'aperçu, déjà chargées : sinon la feuille peut sortir vide.
+  function printPosterSheet() {
+    const area = $('#printArea');
+    const sheet = document.createElement('div');
+    sheet.style.cssText = 'width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2mm';
+    for (const im of document.querySelectorAll('#preview .poster-view')) {
+      const c = im.cloneNode(true);
+      c.style.cssText = 'display:block;width:100%;max-width:265mm;max-height:90mm;object-fit:contain;box-shadow:none';
+      sheet.appendChild(c);
+    }
+    area.replaceChildren(sheet);
+    const copies = Math.max(1, Math.min(20, parseInt($('#copies').value, 10) || 1));
+    for (let i = 1; i < copies; i++) { const k = sheet.cloneNode(true); k.style.breakBefore = 'page'; area.appendChild(k); }
+    $('#page-style').textContent = '@page { size: A4 landscape; margin: 12mm; }';
+    printState = { clicked: true, opened: false };
+    $('#printMsg').hidden = true;
+    try { window.print(); } catch (e) { /* bloqué */ }
+  }
+
   function printBrowser() {
+    if (mode === 'poster') { update(); return printPosterSheet(); }
     const sp = spec();
     const area = $('#printArea');
     const papers = mode === 'poster' ? posterPrintPapers(sp) : null;
@@ -1588,7 +1609,7 @@ Tél. 01 23 45 67 89</textarea>
   }
 
   // ---------- Test complet Epson + rapport copiable ----------
-  const TESTEUR_VERSION = '2026-12-12.2';
+  const TESTEUR_VERSION = '2026-12-12.3';
 
   function withTimeout(ms) {
     const ctrl = new AbortController();
