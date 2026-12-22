@@ -175,7 +175,7 @@
 
 <header>
   <h1>Testeur d'impression</h1>
-  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-22.4</span></p>
+  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-22.5</span></p>
   <p class="notice" id="bootError" hidden></p>
 </header>
 
@@ -812,15 +812,17 @@ Tél. 01 23 45 67 89</textarea>
   }
   // Lignes « dessin  nom ... prix » sur un ticket en paysage, prix alignés à droite.
   // r = tailles en fraction de la hauteur d'une ligne.
-  function lineSheet(items, H, r) {
+  // « measure » : lignes qui servent à fixer les largeurs (pour que plusieurs tickets
+  // imprimés séparément aient la même longueur et les mêmes colonnes).
+  function lineSheet(items, H, r, measure = items) {
     const R = H / items.length; // hauteur d'une ligne
     const meas = document.createElement('canvas').getContext('2d');
     const tw = (t, px) => { if (!t) return 0; meas.font = `900 ${px}px ${POSTER_FONT}`; return meas.measureText(t).width; };
-    const hasPic = items.some((f) => POSTER_PICS[f.pic]);
+    const hasPic = measure.some((f) => POSTER_PICS[f.pic]);
     const pic = hasPic ? Math.round(R * r.pic) : 0, nPx = Math.round(R * r.n), pPx = Math.round(R * r.p);
     const gap = hasPic ? R * r.gap : 0, gap2 = R * r.gap2, m = R * r.m;
-    const nameW = Math.max(...items.map((f) => tw(f.name, nPx)));
-    const priceW = Math.max(...items.map((f) => tw(f.price, pPx)));
+    const nameW = Math.max(...measure.map((f) => tw(f.name, nPx)));
+    const priceW = Math.max(...measure.map((f) => tw(f.price, pPx)));
     const L = 2 * m + pic + gap + nameW + gap2 + priceW;
     return bwSheet(L, H, (g, W) => {
       items.forEach((f, i) => {
@@ -887,7 +889,10 @@ Tél. 01 23 45 67 89</textarea>
     const text = (g, t, px, x, y) => { g.font = `900 ${px}px ${POSTER_FONT}`; g.fillText(t, x, y); };
 
     if (layout === 'line') {
-      return { landscape: true, sheets: [lineSheet([{ name, price, pic: $('#posterPic').value }], H, ONE_LINE)] };
+      // Canette et Eau (22/12/2026) : même longueur et mêmes colonnes, pour les empiler.
+      const item = { name, price, pic: $('#posterPic').value };
+      const pair = FRIGO.some((f) => f.name === name && f.price === price && f.pic === item.pic);
+      return { landscape: true, sheets: [lineSheet([item], H, ONE_LINE, pair ? FRIGO : [item])] };
     }
     if (layout === 'split') {
       // Ticket 1 : dessin + produit ; ticket 2 : prix. Même longueur pour un collage net.
@@ -1868,7 +1873,7 @@ Tél. 01 23 45 67 89</textarea>
   }
 
   // ---------- Test complet Epson + rapport copiable ----------
-  const TESTEUR_VERSION = '2026-12-22.4';
+  const TESTEUR_VERSION = '2026-12-22.5';
 
   function withTimeout(ms) {
     const ctrl = new AbortController();
