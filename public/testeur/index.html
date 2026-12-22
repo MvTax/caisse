@@ -175,7 +175,7 @@
 
 <header>
   <h1>Testeur d'impression</h1>
-  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-22.2</span></p>
+  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-22.3</span></p>
   <p class="notice" id="bootError" hidden></p>
 </header>
 
@@ -1022,6 +1022,8 @@ Tél. 01 23 45 67 89</textarea>
 
   async function printFichePrix(key) {
     const btns = [...document.querySelectorAll('[data-fiche]')];
+    const frigo = key === 'frigo';
+    const pics = frigo ? FRIGO.map((f) => POSTER_PICS[f.pic]) : [applyFiche(key)];
     $('#ficheOut').replaceChildren();
     $('#ficheReport').hidden = true;
     saveEp();
@@ -1038,8 +1040,6 @@ Tél. 01 23 45 67 89</textarea>
       `Imprimante : ${$('#epProto').value}://${epIp()}`,
     ];
     let failures = 0;
-    const frigo = key === 'frigo';
-    const pics = frigo ? FRIGO.map((f) => POSTER_PICS[f.pic]) : [applyFiche(key)];
     try {
       if (document.fonts && document.fonts.load) await document.fonts.load('900 100px AffichePrix').catch(() => {});
       for (const pic of pics) if (!pic.complete || !pic.naturalWidth) await pic.decode().catch(() => {});
@@ -1854,7 +1854,7 @@ Tél. 01 23 45 67 89</textarea>
   }
 
   // ---------- Test complet Epson + rapport copiable ----------
-  const TESTEUR_VERSION = '2026-12-22.2';
+  const TESTEUR_VERSION = '2026-12-22.3';
 
   function withTimeout(ms) {
     const ctrl = new AbortController();
