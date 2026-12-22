@@ -175,7 +175,7 @@
 
 <header>
   <h1>Testeur d'impression</h1>
-  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-22.1</span></p>
+  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-22.2</span></p>
   <p class="notice" id="bootError" hidden></p>
 </header>
 
@@ -186,6 +186,9 @@
       <button class="btn primary big fiche-btn" type="button" data-fiche="donut">🍩 Donuts · 3,95€</button>
       <button class="btn primary big fiche-btn" type="button" data-fiche="canette">🥤 Canette · 2,50€</button>
       <button class="btn primary big fiche-btn" type="button" data-fiche="eau">💧 Eau · 2,20€</button>
+      <button class="btn primary big fiche-btn" type="button" data-fiche="frigo">🧊 Frigo : Canette + Eau</button>
+      <div id="frigoPreview" style="margin-top:10px"></div>
+      <p class="help" style="margin:4px 0 0">Frigo : un seul ticket, les deux produits l’un sous l’autre.</p>
       <p class="help" style="margin:8px 0 0">2 tickets à coller (dessin + produit, puis prix). Aperçu : onglet « Affiche prix ».</p>
       <ol class="diag" id="ficheOut"></ol>
       <div id="ficheReport" hidden>
@@ -767,7 +770,7 @@ Tél. 01 23 45 67 89</textarea>
   const POSTER_PICS = {};
   for (const [k, svg] of [['donut', DONUT_SVG], ['canette', CAN_SVG], ['eau', BOTTLE_SVG]]) {
     const im = new Image();
-    im.onload = () => { if (mode === 'poster') update(); };
+    im.onload = () => { if (mode === 'poster') update(); updateFrigoPreview(); };
     im.src = 'data:image/svg+xml;base64,' + btoa(svg);
     POSTER_PICS[k] = im;
   }
@@ -785,8 +788,65 @@ Tél. 01 23 45 67 89</textarea>
     $('#posterPic').value = f.pic;
     return POSTER_PICS[f.pic];
   }
+
+  // Affiche du frigo (22/12/2026) : un seul ticket, taille moyenne (pas géante comme les
+  // donuts), une ligne par produit : dessin + nom ... prix, colonnes alignées.
+  const FRIGO = [
+    { name: 'Canette', price: '2,50€', pic: 'canette' },
+    { name: 'Eau', price: '2,20€', pic: 'eau' },
+  ];
+  function bwSheet(W, H, draw) {
+    const c = document.createElement('canvas'); c.width = Math.max(8, Math.round(W)); c.height = Math.round(H);
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = '#000'; g.textBaseline = 'alphabetic';
+    draw(g, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, c.height);
+    for (let i = 0; i < d.data.length; i += 4) {
+      const v = d.data[i] * 0.3 + d.data[i + 1] * 0.59 + d.data[i + 2] * 0.11 < 128 ? 0 : 255;
+      d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255;
+    }
+    g.putImageData(d, 0, 0);
+    return c;
+  }
+  function frigoSheets() {
+    const H = $('#paper').value === '58' ? 384 : 576;
+    const R = H / FRIGO.length; // hauteur d'une ligne
+    const meas = document.createElement('canvas').getContext('2d');
+    const tw = (t, px) => { meas.font = `900 ${px}px ${POSTER_FONT}`; return meas.measureText(t).width; };
+    const pic = Math.round(R * 0.8), nPx = Math.round(R * 0.56), pPx = Math.round(R * 0.66);
+    const gap = R * 0.14, gap2 = R * 0.45, m = R * 0.14;
+    const nameW = Math.max(...FRIGO.map((f) => tw(f.name, nPx)));
+    const priceW = Math.max(...FRIGO.map((f) => tw(f.price, pPx)));
+    const L = 2 * m + pic + gap + nameW + gap2 + priceW;
+    return [bwSheet(L, H, (g, W) => {
+      FRIGO.forEach((f, i) => {
+        const y = i * R;
+        const im = POSTER_PICS[f.pic];
+        if (im && im.complete && im.naturalWidth) g.drawImage(im, m, y + (R - pic) / 2, pic, pic);
+        g.font = `900 ${nPx}px ${POSTER_FONT}`;
+        g.fillText(f.name, m + pic + gap, Math.round(y + R * 0.5 + nPx * 0.355));
+        g.font = `900 ${pPx}px ${POSTER_FONT}`;
+        g.fillText(f.price, W - m - tw(f.price, pPx), Math.round(y + R * 0.5 + pPx * 0.355));
+      });
+    })];
+  }
+  function rotateStrip(c) {
+    const r = document.createElement('canvas'); r.width = c.height; r.height = c.width;
+    const g = r.getContext('2d'); g.translate(0, c.width); g.rotate(-Math.PI / 2); g.drawImage(c, 0, 0);
+    return r;
+  }
+  function updateFrigoPreview() {
+    const box = $('#frigoPreview');
+    if (!box) return;
+    box.replaceChildren(...frigoSheets().map((c) => {
+      const im = document.createElement('img');
+      im.className = 'poster-view'; im.alt = 'Affiche frigo'; im.src = c.toDataURL('image/png');
+      return im;
+    }));
+  }
   if (document.fonts && document.fonts.load) {
-    document.fonts.load('900 100px AffichePrix').then(() => { if (mode === 'poster') update(); }).catch(() => {});
+    document.fonts.load('900 100px AffichePrix').then(() => { if (mode === 'poster') update(); updateFrigoPreview(); }).catch(() => {});
   }
 
   // Une ou deux affiches, dessinées à plat (sens de lecture), déjà en noir et blanc pur.
@@ -971,19 +1031,21 @@ Tél. 01 23 45 67 89</textarea>
     }
     btns.forEach((b) => { b.disabled = true; });
     const log = [
-      `=== RAPPORT FICHE PRIX : ${FICHES[key].name} ${FICHES[key].price} ===`,
+      frigo ? `=== RAPPORT FICHE PRIX : frigo (${FRIGO.map((f) => f.name + ' ' + f.price).join(' + ')}) ===`
+        : `=== RAPPORT FICHE PRIX : ${FICHES[key].name} ${FICHES[key].price} ===`,
       `Version testeur : ${TESTEUR_VERSION} · ${new Date().toLocaleString('fr-FR')}`,
       `Navigateur : ${navigator.userAgent}`,
       `Imprimante : ${$('#epProto').value}://${epIp()}`,
     ];
     let failures = 0;
-    const pic = applyFiche(key);
+    const frigo = key === 'frigo';
+    const pics = frigo ? FRIGO.map((f) => POSTER_PICS[f.pic]) : [applyFiche(key)];
     try {
       if (document.fonts && document.fonts.load) await document.fonts.load('900 100px AffichePrix').catch(() => {});
-      if (!pic.complete || !pic.naturalWidth) await pic.decode().catch(() => {});
-      log.push(`Police chargée : ${document.fonts ? document.fonts.check('900 40px AffichePrix') : '?'} · dessin chargé : ${!!pic.naturalWidth}`);
+      for (const pic of pics) if (!pic.complete || !pic.naturalWidth) await pic.decode().catch(() => {});
+      log.push(`Police chargée : ${document.fonts ? document.fonts.check('900 40px AffichePrix') : '?'} · dessins chargés : ${pics.every((p) => !!p.naturalWidth)}`);
       if (mode === 'poster') update();
-      const rasters = posterStrips().map(rasterOf);
+      const rasters = (frigo ? frigoSheets().map(rotateStrip) : posterStrips()).map(rasterOf);
       log.push(`Tickets : ${rasters.map((r) => `${r.w}x${r.h}`).join(' + ')}`);
       let order = ['image', 'bandes', 'escpos'];
       try {
@@ -1792,7 +1854,7 @@ Tél. 01 23 45 67 89</textarea>
   }
 
   // ---------- Test complet Epson + rapport copiable ----------
-  const TESTEUR_VERSION = '2026-12-22.1';
+  const TESTEUR_VERSION = '2026-12-22.2';
 
   function withTimeout(ms) {
     const ctrl = new AbortController();
@@ -2042,6 +2104,7 @@ Tél. 01 23 45 67 89</textarea>
   $('#epCopy').addEventListener('click', copyReport);
   $('#epWifi').addEventListener('click', epWifi);
   document.querySelectorAll('[data-fiche]').forEach((b) => b.addEventListener('click', () => printFichePrix(b.dataset.fiche)));
+  updateFrigoPreview();
   $('#ficheCopy').addEventListener('click', async () => {
     const ta = $('#ficheReportText');
     try { await navigator.clipboard.writeText(ta.value); $('#ficheCopy').textContent = '✅ Copié'; }
