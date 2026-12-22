@@ -175,7 +175,7 @@
 
 <header>
   <h1>Testeur d'impression</h1>
-  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-22.3</span></p>
+  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-22.4</span></p>
   <p class="notice" id="bootError" hidden></p>
 </header>
 
@@ -188,8 +188,8 @@
       <button class="btn primary big fiche-btn" type="button" data-fiche="eau">💧 Eau · 2,20€</button>
       <button class="btn primary big fiche-btn" type="button" data-fiche="frigo">🧊 Frigo : Canette + Eau</button>
       <div id="frigoPreview" style="margin-top:10px"></div>
-      <p class="help" style="margin:4px 0 0">Frigo : un seul ticket, les deux produits l’un sous l’autre.</p>
-      <p class="help" style="margin:8px 0 0">2 tickets à coller (dessin + produit, puis prix). Aperçu : onglet « Affiche prix ».</p>
+      <p class="help" style="margin:4px 0 0">Canette, Eau : un seul ticket, sur une ligne. Frigo : un seul ticket, les deux produits l’un sous l’autre (aperçu ci-dessus).</p>
+      <p class="help" style="margin:8px 0 0">Donuts : 2 tickets à coller (dessin + produit, puis prix). Aperçu : onglet « Affiche prix ».</p>
       <ol class="diag" id="ficheOut"></ol>
       <div id="ficheReport" hidden>
         <textarea class="report" id="ficheReportText" rows="10" readonly></textarea>
@@ -411,6 +411,7 @@ Tél. 01 23 45 67 89</textarea>
           <label for="posterLayout">Format</label>
           <select id="posterLayout">
             <option value="split" selected>Deux tickets à coller (le plus grand)</option>
+            <option value="line">Un seul ticket, une ligne (dessin, nom, prix)</option>
             <option value="land">Un seul ticket, en paysage</option>
             <option value="portrait">Un seul ticket, en portrait</option>
           </select>
@@ -776,15 +777,15 @@ Tél. 01 23 45 67 89</textarea>
   }
   // Fiches prix toutes prêtes (un bouton chacune en haut de la page).
   const FICHES = {
-    donut: { name: 'Donuts', price: '3,95€', pic: 'donut' },
-    canette: { name: 'Canette', price: '2,50€', pic: 'canette' },
-    eau: { name: 'Eau', price: '2,20€', pic: 'eau' },
+    donut: { name: 'Donuts', price: '3,95€', pic: 'donut', layout: 'split' },
+    canette: { name: 'Canette', price: '2,50€', pic: 'canette', layout: 'line' },
+    eau: { name: 'Eau', price: '2,20€', pic: 'eau', layout: 'line' },
   };
   function applyFiche(key) {
     const f = FICHES[key];
     $('#posterName').value = f.name;
     $('#posterPrice').value = f.price;
-    $('#posterLayout').value = 'split';
+    $('#posterLayout').value = f.layout;
     $('#posterPic').value = f.pic;
     return POSTER_PICS[f.pic];
   }
@@ -809,28 +810,38 @@ Tél. 01 23 45 67 89</textarea>
     g.putImageData(d, 0, 0);
     return c;
   }
-  function frigoSheets() {
-    const H = $('#paper').value === '58' ? 384 : 576;
-    const R = H / FRIGO.length; // hauteur d'une ligne
+  // Lignes « dessin  nom ... prix » sur un ticket en paysage, prix alignés à droite.
+  // r = tailles en fraction de la hauteur d'une ligne.
+  function lineSheet(items, H, r) {
+    const R = H / items.length; // hauteur d'une ligne
     const meas = document.createElement('canvas').getContext('2d');
-    const tw = (t, px) => { meas.font = `900 ${px}px ${POSTER_FONT}`; return meas.measureText(t).width; };
-    const pic = Math.round(R * 0.8), nPx = Math.round(R * 0.56), pPx = Math.round(R * 0.66);
-    const gap = R * 0.14, gap2 = R * 0.45, m = R * 0.14;
-    const nameW = Math.max(...FRIGO.map((f) => tw(f.name, nPx)));
-    const priceW = Math.max(...FRIGO.map((f) => tw(f.price, pPx)));
+    const tw = (t, px) => { if (!t) return 0; meas.font = `900 ${px}px ${POSTER_FONT}`; return meas.measureText(t).width; };
+    const hasPic = items.some((f) => POSTER_PICS[f.pic]);
+    const pic = hasPic ? Math.round(R * r.pic) : 0, nPx = Math.round(R * r.n), pPx = Math.round(R * r.p);
+    const gap = hasPic ? R * r.gap : 0, gap2 = R * r.gap2, m = R * r.m;
+    const nameW = Math.max(...items.map((f) => tw(f.name, nPx)));
+    const priceW = Math.max(...items.map((f) => tw(f.price, pPx)));
     const L = 2 * m + pic + gap + nameW + gap2 + priceW;
-    return [bwSheet(L, H, (g, W) => {
-      FRIGO.forEach((f, i) => {
+    return bwSheet(L, H, (g, W) => {
+      items.forEach((f, i) => {
         const y = i * R;
         const im = POSTER_PICS[f.pic];
         if (im && im.complete && im.naturalWidth) g.drawImage(im, m, y + (R - pic) / 2, pic, pic);
         g.font = `900 ${nPx}px ${POSTER_FONT}`;
-        g.fillText(f.name, m + pic + gap, Math.round(y + R * 0.5 + nPx * 0.355));
+        if (f.name) g.fillText(f.name, m + pic + gap, Math.round(y + R * 0.5 + nPx * 0.355));
         g.font = `900 ${pPx}px ${POSTER_FONT}`;
-        g.fillText(f.price, W - m - tw(f.price, pPx), Math.round(y + R * 0.5 + pPx * 0.355));
+        if (f.price) g.fillText(f.price, W - m - tw(f.price, pPx), Math.round(y + R * 0.5 + pPx * 0.355));
       });
-    })];
+    });
   }
+  const ticketH = () => ($('#paper').value === '58' ? 384 : 576);
+  // Frigo : deux lignes sur un ticket.
+  function frigoSheets() {
+    return [lineSheet(FRIGO, ticketH(), { pic: 0.8, n: 0.56, p: 0.66, gap: 0.14, gap2: 0.45, m: 0.14 })];
+  }
+  // Une seule ligne sur toute la longueur, en taille moyenne (22/12/2026 : « moins grand,
+  // surtout le prix ») : le prix est à peine plus grand que le nom.
+  const ONE_LINE = { pic: 0.62, n: 0.4, p: 0.44, gap: 0.1, gap2: 0.3, m: 0.1 };
   function rotateStrip(c) {
     const r = document.createElement('canvas'); r.width = c.height; r.height = c.width;
     const g = r.getContext('2d'); g.translate(0, c.width); g.rotate(-Math.PI / 2); g.drawImage(c, 0, 0);
@@ -875,6 +886,9 @@ Tél. 01 23 45 67 89</textarea>
     };
     const text = (g, t, px, x, y) => { g.font = `900 ${px}px ${POSTER_FONT}`; g.fillText(t, x, y); };
 
+    if (layout === 'line') {
+      return { landscape: true, sheets: [lineSheet([{ name, price, pic: $('#posterPic').value }], H, ONE_LINE)] };
+    }
     if (layout === 'split') {
       // Ticket 1 : dessin + produit ; ticket 2 : prix. Même longueur pour un collage net.
       const nPx = Math.round(H * 0.62), pPx = Math.round(H * 0.98);
@@ -1854,7 +1868,7 @@ Tél. 01 23 45 67 89</textarea>
   }
 
   // ---------- Test complet Epson + rapport copiable ----------
-  const TESTEUR_VERSION = '2026-12-22.3';
+  const TESTEUR_VERSION = '2026-12-22.4';
 
   function withTimeout(ms) {
     const ctrl = new AbortController();
