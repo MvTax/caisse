@@ -175,7 +175,7 @@
 
 <header>
   <h1>Testeur d'impression</h1>
-  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-22.5</span></p>
+  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-23.1</span></p>
   <p class="notice" id="bootError" hidden></p>
 </header>
 
@@ -183,13 +183,16 @@
   <section>
     <div class="card fiche-card" id="ficheCard">
       <h2 style="margin-top:0">Imprimer une fiche prix</h2>
-      <button class="btn primary big fiche-btn" type="button" data-fiche="donut">🍩 Donuts · 3,95€</button>
       <button class="btn primary big fiche-btn" type="button" data-fiche="canette">🥤 Canette · 2,50€</button>
       <button class="btn primary big fiche-btn" type="button" data-fiche="eau">💧 Eau · 2,20€</button>
-      <button class="btn primary big fiche-btn" type="button" data-fiche="frigo">🧊 Frigo : Canette + Eau</button>
+      <button class="btn primary big fiche-btn" type="button" data-fiche="donut">🍩 Donuts · 3,95€</button>
+      <button class="btn primary big fiche-btn" type="button" data-fiche="sandwich">🥪 Sandwich · 6,95€</button>
+      <p class="help" style="margin:6px 0 0">Ces quatre-là : un seul ticket chacun, sur une ligne, tous de la même longueur (on peut les empiler).</p>
+      <button class="btn primary big fiche-btn" type="button" data-fiche="frigo" style="margin-top:12px">🧊 Frigo : Canette + Eau</button>
       <div id="frigoPreview" style="margin-top:10px"></div>
-      <p class="help" style="margin:4px 0 0">Canette, Eau : un seul ticket, sur une ligne. Frigo : un seul ticket, les deux produits l’un sous l’autre (aperçu ci-dessus).</p>
-      <p class="help" style="margin:8px 0 0">Donuts : 2 tickets à coller (dessin + produit, puis prix). Aperçu : onglet « Affiche prix ».</p>
+      <p class="help" style="margin:4px 0 0">Frigo : un seul ticket, les deux produits l’un sous l’autre (aperçu ci-dessus).</p>
+      <button class="btn big fiche-btn" type="button" data-fiche="donutgrand" style="margin-top:12px">🍩 Donuts grand format · 2 tickets</button>
+      <p class="help" style="margin:4px 0 0">Grand format : 2 tickets à coller (dessin + produit, puis prix). Aperçu : onglet « Affiche prix ».</p>
       <ol class="diag" id="ficheOut"></ol>
       <div id="ficheReport" hidden>
         <textarea class="report" id="ficheReportText" rows="10" readonly></textarea>
@@ -422,6 +425,7 @@ Tél. 01 23 45 67 89</textarea>
             <option value="donut" selected>Donut</option>
             <option value="canette">Canette</option>
             <option value="eau">Bouteille d'eau</option>
+            <option value="sandwich">Sandwich</option>
             <option value="">Aucun</option>
           </select>
         </div>
@@ -769,7 +773,14 @@ Tél. 01 23 45 67 89</textarea>
     + '<path d="M 70 178 L 130 178" stroke="#000" stroke-width="5" stroke-linecap="round"/>'
     + '</svg>';
   const POSTER_PICS = {};
-  for (const [k, svg] of [['donut', DONUT_SVG], ['canette', CAN_SVG], ['eau', BOTTLE_SVG]]) {
+  // Sandwich (23/12/2026) : baguette garnie vue de côté, même style.
+  const SANDWICH_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">'
+    + '<rect x="6" y="124" width="188" height="26" rx="13" fill="#fff" stroke="#000" stroke-width="7"/>'
+    + '<path d="M 8 121 L 192 121 L 192 110 C 182 118 174 102 164 112 C 154 122 146 102 136 112 C 126 122 118 102 108 112 C 98 122 90 102 80 112 C 70 122 62 102 52 112 C 42 122 34 102 24 112 C 18 118 12 108 8 110 Z" fill="#000"/>'
+    + '<path d="M 10 108 C 10 82 46 66 100 66 C 154 66 190 82 190 108 Z" fill="#fff" stroke="#000" stroke-width="7" stroke-linejoin="round"/>'
+    + '<path d="M 40 96 L 54 78 M 74 94 L 88 74 M 108 94 L 122 74 M 142 96 L 156 78" stroke="#000" stroke-width="6" stroke-linecap="round"/>'
+    + '</svg>';
+  for (const [k, svg] of [['donut', DONUT_SVG], ['canette', CAN_SVG], ['eau', BOTTLE_SVG], ['sandwich', SANDWICH_SVG]]) {
     const im = new Image();
     im.onload = () => { if (mode === 'poster') update(); updateFrigoPreview(); };
     im.src = 'data:image/svg+xml;base64,' + btoa(svg);
@@ -777,10 +788,14 @@ Tél. 01 23 45 67 89</textarea>
   }
   // Fiches prix toutes prêtes (un bouton chacune en haut de la page).
   const FICHES = {
-    donut: { name: 'Donuts', price: '3,95€', pic: 'donut', layout: 'split' },
     canette: { name: 'Canette', price: '2,50€', pic: 'canette', layout: 'line' },
     eau: { name: 'Eau', price: '2,20€', pic: 'eau', layout: 'line' },
+    donut: { name: 'Donuts', price: '3,95€', pic: 'donut', layout: 'line' },
+    sandwich: { name: 'Sandwich', price: '6,95€', pic: 'sandwich', layout: 'line' },
+    donutgrand: { name: 'Donuts', price: '3,95€', pic: 'donut', layout: 'split' },
   };
+  // Tickets « une ligne » qui doivent tous avoir la même longueur et les mêmes colonnes.
+  const LINE_SET = Object.values(FICHES).filter((f) => f.layout === 'line');
   function applyFiche(key) {
     const f = FICHES[key];
     $('#posterName').value = f.name;
@@ -889,10 +904,10 @@ Tél. 01 23 45 67 89</textarea>
     const text = (g, t, px, x, y) => { g.font = `900 ${px}px ${POSTER_FONT}`; g.fillText(t, x, y); };
 
     if (layout === 'line') {
-      // Canette et Eau (22/12/2026) : même longueur et mêmes colonnes, pour les empiler.
+      // Canette, Eau, Donuts, Sandwich : même longueur et mêmes colonnes, pour les empiler.
       const item = { name, price, pic: $('#posterPic').value };
-      const pair = FRIGO.some((f) => f.name === name && f.price === price && f.pic === item.pic);
-      return { landscape: true, sheets: [lineSheet([item], H, ONE_LINE, pair ? FRIGO : [item])] };
+      const inSet = LINE_SET.some((f) => f.name === name && f.price === price && f.pic === item.pic);
+      return { landscape: true, sheets: [lineSheet([item], H, ONE_LINE, inSet ? LINE_SET : [item])] };
     }
     if (layout === 'split') {
       // Ticket 1 : dessin + produit ; ticket 2 : prix. Même longueur pour un collage net.
@@ -1873,7 +1888,7 @@ Tél. 01 23 45 67 89</textarea>
   }
 
   // ---------- Test complet Epson + rapport copiable ----------
-  const TESTEUR_VERSION = '2026-12-22.5';
+  const TESTEUR_VERSION = '2026-12-23.1';
 
   function withTimeout(ms) {
     const ctrl = new AbortController();
