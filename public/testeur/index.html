@@ -175,7 +175,7 @@
 
 <header>
   <h1>Testeur d'impression</h1>
-  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-29.1</span></p>
+  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-29.2</span></p>
   <p class="notice" id="bootError" hidden></p>
 </header>
 
@@ -191,13 +191,13 @@
       <button class="btn primary big fiche-btn" type="button" data-fiche="promo" style="margin-top:12px">🎁 Promo donuts : 2 achetés = 1 offert</button>
       <div id="promoPreview" style="margin-top:10px"></div>
       <p class="help" style="margin:4px 0 0">Un seul ticket court (environ 22 cm).</p>
-      <button class="btn primary big fiche-btn" type="button" data-fiche="promolabel" style="margin-top:12px">🏷️ Étiquettes promo donuts</button>
+      <button class="btn primary big fiche-btn" type="button" data-fiche="promolabel" style="margin-top:12px">🏷️ Étiquettes « PROMO »</button>
       <div class="field" style="margin-top:8px;max-width:260px">
         <label for="promoLabelCount">Nombre d’étiquettes promo</label>
         <select id="promoLabelCount"><option>1</option><option>2</option><option>3</option><option selected>4</option></select>
       </div>
       <div id="promoLabelPreview" style="margin-top:10px;max-width:260px"></div>
-      <p class="help" style="margin:4px 0 0">Petites étiquettes (7,2 × 3 cm) « 2 achetés = 1 offert », coupées une par une.</p>
+      <p class="help" style="margin:4px 0 0">Petites étiquettes (7,2 × 3 cm) avec seulement « PROMO », coupées une par une.</p>
       <button class="btn primary big fiche-btn" type="button" data-fiche="plateaux" style="margin-top:12px">🏷️ 4 étiquettes plateaux donuts</button>
       <div id="plateauxPreview" style="margin-top:10px;max-width:260px"></div>
       <p class="help" style="margin:4px 0 0">4 petites étiquettes (7,2 × 3 cm), coupées une par une : une par plateau.</p>
@@ -883,7 +883,9 @@ Tél. 01 23 45 67 89</textarea>
       sparkle(g, cx + tw(PROMO.top, tPx) / 2 + H * 0.07, yTop - tPx * 0.6, H * 0.04);
     });
   }
-  // Étiquette promo (29/12/2026) : petite (7,2 × 3 cm), comme celles des plateaux.
+  // Étiquette promo (29/12/2026, revue) : seulement « PROMO », en blanc sur une étiquette
+  // noire arrondie, 7,2 × 3 cm comme celles des plateaux.
+  const PROMO_LABEL = 'PROMO';
   function promoLabel() {
     const W = ticketH(), H = Math.round(W * 0.42);
     const meas = document.createElement('canvas').getContext('2d');
@@ -892,28 +894,17 @@ Tél. 01 23 45 67 89</textarea>
       g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
       g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
     };
-    const m = Math.round(H * 0.05), pic = Math.round(H * 0.7), gap = Math.round(H * 0.06);
-    const x0 = m * 2.4 + pic + gap, col = W - x0 - m * 2.4;
-    let tPx = Math.round(H * 0.34);
-    while (tPx > 10 && tw(PROMO.top, tPx) > col) tPx -= 2;
-    let bPx = Math.round(H * 0.28);
-    while (bPx > 10 && tw(PROMO.badge, bPx) + bPx * 1.1 > col) bPx -= 2;
+    const m = Math.round(H * 0.05);
+    let px = Math.round(H * 0.7);
+    while (px > 10 && tw(PROMO_LABEL, px) > (W - 2 * m) * 0.8) px -= 2;
     return bwSheet(W, H, (g) => {
-      g.lineWidth = H * 0.025; g.strokeStyle = '#000';
-      round(g, m, m, W - 2 * m, H - 2 * m, H * 0.14); g.stroke();
-      const im = POSTER_PICS[PROMO.pic];
-      if (im && im.complete && im.naturalWidth) {
-        g.save(); g.translate(m * 2.4 + pic / 2, H / 2); g.rotate(-0.25); g.drawImage(im, -pic / 2, -pic / 2, pic, pic); g.restore();
-      }
-      const cx = x0 + col / 2;
       g.fillStyle = '#000';
-      g.font = `900 ${tPx}px ${POSTER_FONT}`;
-      g.fillText(PROMO.top, cx - tw(PROMO.top, tPx) / 2, Math.round(H * 0.46));
-      const bw = tw(PROMO.badge, bPx) + bPx * 1.1, bh = bPx * 1.25, by = H * 0.53;
-      round(g, cx - bw / 2, by, bw, bh, bh / 2); g.fill();
+      round(g, m, m, W - 2 * m, H - 2 * m, H * 0.18); g.fill();
+      g.strokeStyle = '#fff'; g.lineWidth = H * 0.018;
+      round(g, m * 2.2, m * 2.2, W - 4.4 * m, H - 4.4 * m, H * 0.13); g.stroke();
       g.fillStyle = '#fff';
-      g.font = `900 ${bPx}px ${POSTER_FONT}`;
-      g.fillText(PROMO.badge, cx - tw(PROMO.badge, bPx) / 2, by + bh / 2 + bPx * 0.355);
+      g.font = `900 ${px}px ${POSTER_FONT}`;
+      g.fillText(PROMO_LABEL, (W - tw(PROMO_LABEL, px)) / 2, Math.round(H / 2 + px * 0.355));
       g.fillStyle = '#000';
     });
   }
@@ -1214,7 +1205,7 @@ Tél. 01 23 45 67 89</textarea>
     btns.forEach((b) => { b.disabled = true; });
     const log = [
       frigo ? `=== RAPPORT FICHE PRIX : frigo (${FRIGO.map((f) => f.name + ' ' + f.price).join(' + ')}) ===`
-        : promoLab ? `=== RAPPORT FICHE PRIX : ${promoLabelCount()} étiquette(s) promo donuts « ${PROMO.top} = ${PROMO.badge} » ===`
+        : promoLab ? `=== RAPPORT FICHE PRIX : ${promoLabelCount()} étiquette(s) « ${PROMO_LABEL} » ===`
         : promo ? `=== RAPPORT FICHE PRIX : promo donuts « ${PROMO.top} = ${PROMO.badge} » ===`
         : plateaux ? `=== RAPPORT FICHE PRIX : ${PLATEAUX.count} étiquettes plateaux ${PLATEAUX.name} ${PLATEAUX.price} ===`
         : `=== RAPPORT FICHE PRIX : ${FICHES[key].name} ${FICHES[key].price} ===`,
@@ -2042,7 +2033,7 @@ Tél. 01 23 45 67 89</textarea>
   }
 
   // ---------- Test complet Epson + rapport copiable ----------
-  const TESTEUR_VERSION = '2026-12-29.1';
+  const TESTEUR_VERSION = '2026-12-29.2';
 
   function withTimeout(ms) {
     const ctrl = new AbortController();
