@@ -175,7 +175,7 @@
 
 <header>
   <h1>Testeur d'impression</h1>
-  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-26.1</span></p>
+  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-28.1</span></p>
   <p class="notice" id="bootError" hidden></p>
 </header>
 
@@ -188,6 +188,9 @@
       <button class="btn primary big fiche-btn" type="button" data-fiche="donut">🍩 Donuts · 3,95€</button>
       <button class="btn primary big fiche-btn" type="button" data-fiche="sandwich">🥪 Sandwich · 6,95€</button>
       <p class="help" style="margin:6px 0 0">Ces quatre-là : un seul ticket chacun, sur une ligne, tous de la même longueur (on peut les empiler).</p>
+      <button class="btn primary big fiche-btn" type="button" data-fiche="promo" style="margin-top:12px">🎁 Donuts : 2 achetés = 1 offert</button>
+      <div id="promoPreview" style="margin-top:10px"></div>
+      <p class="help" style="margin:4px 0 0">Un seul ticket, même longueur que Canette, Eau, Donuts et Sandwich.</p>
       <button class="btn primary big fiche-btn" type="button" data-fiche="plateaux" style="margin-top:12px">🏷️ 4 étiquettes plateaux donuts</button>
       <div id="plateauxPreview" style="margin-top:10px;max-width:260px"></div>
       <p class="help" style="margin:4px 0 0">4 petites étiquettes (7,2 × 3 cm), coupées une par une : une par plateau.</p>
@@ -785,7 +788,7 @@ Tél. 01 23 45 67 89</textarea>
     + '</svg>';
   for (const [k, svg] of [['donut', DONUT_SVG], ['canette', CAN_SVG], ['eau', BOTTLE_SVG], ['sandwich', SANDWICH_SVG]]) {
     const im = new Image();
-    im.onload = () => { if (mode === 'poster') update(); updateFrigoPreview(); updatePlateauxPreview(); };
+    im.onload = () => { if (mode === 'poster') update(); updateFrigoPreview(); updatePlateauxPreview(); updatePromoPreview(); };
     im.src = 'data:image/svg+xml;base64,' + btoa(svg);
     POSTER_PICS[k] = im;
   }
@@ -819,6 +822,40 @@ Tél. 01 23 45 67 89</textarea>
       g.font = `900 ${pPx}px ${POSTER_FONT}`;
       g.fillText(PLATEAUX.price, x, Math.round(H * 0.47 + pPx * 0.95));
     });
+  }
+  // Promo donuts (28/12/2026) : en haut « dessin  Donuts ... 3,95€ », en dessous une bande
+  // noire « 2 achetés = 1 offert ». Même longueur que les tickets une ligne.
+  const PROMO = { name: 'Donuts', price: '3,95€', pic: 'donut', text: '2 achetés = 1 offert' };
+  function promoSheet() {
+    const H = ticketH();
+    const L = lineSheet([LINE_SET[0]], H, ONE_LINE, LINE_SET).width;
+    const meas = document.createElement('canvas').getContext('2d');
+    const tw = (t, px) => { meas.font = `900 ${px}px ${POSTER_FONT}`; return meas.measureText(t).width; };
+    const R1 = Math.round(H * 0.56), m = Math.round(H * 0.06);
+    const pic = Math.round(R1 * 0.84), nPx = Math.round(R1 * 0.5), pPx = Math.round(R1 * 0.56);
+    const bandY = R1 + Math.round(H * 0.02), bandH = H - bandY - Math.round(H * 0.03);
+    let tPx = Math.round(bandH * 0.62);
+    while (tPx > 10 && tw(PROMO.text, tPx) > (L - 2 * m) * 0.9) tPx -= 2;
+    return bwSheet(L, H, (g, W) => {
+      const im = POSTER_PICS[PROMO.pic];
+      if (im && im.complete && im.naturalWidth) g.drawImage(im, m * 2, (R1 - pic) / 2, pic, pic);
+      g.font = `900 ${nPx}px ${POSTER_FONT}`;
+      g.fillText(PROMO.name, m * 2 + pic + R1 * 0.12, Math.round(R1 * 0.5 + nPx * 0.355));
+      g.font = `900 ${pPx}px ${POSTER_FONT}`;
+      g.fillText(PROMO.price, W - m * 2 - tw(PROMO.price, pPx), Math.round(R1 * 0.5 + pPx * 0.355));
+      g.fillRect(m, bandY, W - 2 * m, bandH);
+      g.fillStyle = '#fff';
+      g.font = `900 ${tPx}px ${POSTER_FONT}`;
+      g.fillText(PROMO.text, (W - tw(PROMO.text, tPx)) / 2, Math.round(bandY + bandH * 0.5 + tPx * 0.355));
+      g.fillStyle = '#000';
+    });
+  }
+  function updatePromoPreview() {
+    const box = document.getElementById('promoPreview');
+    if (!box) return;
+    const im = document.createElement('img');
+    im.className = 'poster-view'; im.alt = 'Ticket promo donuts'; im.src = promoSheet().toDataURL('image/png');
+    box.replaceChildren(im);
   }
   function updatePlateauxPreview() {
     const box = document.getElementById('plateauxPreview');
@@ -905,7 +942,7 @@ Tél. 01 23 45 67 89</textarea>
     }));
   }
   if (document.fonts && document.fonts.load) {
-    document.fonts.load('900 100px AffichePrix').then(() => { if (mode === 'poster') update(); updateFrigoPreview(); updatePlateauxPreview(); }).catch(() => {});
+    document.fonts.load('900 100px AffichePrix').then(() => { if (mode === 'poster') update(); updateFrigoPreview(); updatePlateauxPreview(); updatePromoPreview(); }).catch(() => {});
   }
 
   // Une ou deux affiches, dessinées à plat (sens de lecture), déjà en noir et blanc pur.
@@ -1089,7 +1126,8 @@ Tél. 01 23 45 67 89</textarea>
     const btns = [...document.querySelectorAll('[data-fiche]')];
     const frigo = key === 'frigo';
     const plateaux = key === 'plateaux';
-    const pics = frigo ? FRIGO.map((f) => POSTER_PICS[f.pic]) : plateaux ? [POSTER_PICS[PLATEAUX.pic]] : [applyFiche(key)];
+    const promo = key === 'promo';
+    const pics = frigo ? FRIGO.map((f) => POSTER_PICS[f.pic]) : plateaux ? [POSTER_PICS[PLATEAUX.pic]] : promo ? [POSTER_PICS[PROMO.pic]] : [applyFiche(key)];
     $('#ficheOut').replaceChildren();
     $('#ficheReport').hidden = true;
     saveEp();
@@ -1100,6 +1138,7 @@ Tél. 01 23 45 67 89</textarea>
     btns.forEach((b) => { b.disabled = true; });
     const log = [
       frigo ? `=== RAPPORT FICHE PRIX : frigo (${FRIGO.map((f) => f.name + ' ' + f.price).join(' + ')}) ===`
+        : promo ? `=== RAPPORT FICHE PRIX : promo ${PROMO.name} ${PROMO.price} « ${PROMO.text} » ===`
         : plateaux ? `=== RAPPORT FICHE PRIX : ${PLATEAUX.count} étiquettes plateaux ${PLATEAUX.name} ${PLATEAUX.price} ===`
         : `=== RAPPORT FICHE PRIX : ${FICHES[key].name} ${FICHES[key].price} ===`,
       `Version testeur : ${TESTEUR_VERSION} · ${new Date().toLocaleString('fr-FR')}`,
@@ -1114,6 +1153,7 @@ Tél. 01 23 45 67 89</textarea>
       if (mode === 'poster') update();
       const sheets = frigo ? frigoSheets().map(rotateStrip)
         : plateaux ? Array.from({ length: PLATEAUX.count }, plateauLabel)
+        : promo ? [rotateStrip(promoSheet())]
         : posterStrips();
       const rasters = sheets.map(rasterOf);
       log.push(`Tickets : ${rasters.map((r) => `${r.w}x${r.h}`).join(' + ')}`);
@@ -1924,7 +1964,7 @@ Tél. 01 23 45 67 89</textarea>
   }
 
   // ---------- Test complet Epson + rapport copiable ----------
-  const TESTEUR_VERSION = '2026-12-26.1';
+  const TESTEUR_VERSION = '2026-12-28.1';
 
   function withTimeout(ms) {
     const ctrl = new AbortController();
@@ -2176,6 +2216,7 @@ Tél. 01 23 45 67 89</textarea>
   document.querySelectorAll('[data-fiche]').forEach((b) => b.addEventListener('click', () => printFichePrix(b.dataset.fiche)));
   updateFrigoPreview();
   updatePlateauxPreview();
+  updatePromoPreview();
   $('#ficheCopy').addEventListener('click', async () => {
     const ta = $('#ficheReportText');
     try { await navigator.clipboard.writeText(ta.value); $('#ficheCopy').textContent = '✅ Copié'; }
