@@ -175,7 +175,7 @@
 
 <header>
   <h1>Testeur d'impression</h1>
-  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-29.4</span></p>
+  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-29.5</span></p>
   <p class="notice" id="bootError" hidden></p>
 </header>
 
@@ -197,7 +197,7 @@
         <select id="promoLabelCount"><option>1</option><option>2</option><option>3</option><option selected>4</option></select>
       </div>
       <div id="promoLabelPreview" style="margin-top:10px"></div>
-      <p class="help" style="margin:4px 0 0">Étiquettes en longueur (bande noire d’environ 19 × 4 cm) « P R O M O » avec étoiles, à poser en diagonale, coupées une par une.</p>
+      <p class="help" style="margin:4px 0 0">Étiquettes en longueur (bande noire de 30 × 6 cm environ) « P R O M O » avec étoiles, à poser en diagonale, coupées une par une.</p>
       <button class="btn primary big fiche-btn" type="button" data-fiche="plateaux" style="margin-top:12px">🏷️ 4 étiquettes plateaux donuts</button>
       <div id="plateauxPreview" style="margin-top:10px;max-width:260px"></div>
       <p class="help" style="margin:4px 0 0">4 petites étiquettes (7,2 × 3 cm), coupées une par une : une par plateau.</p>
@@ -895,12 +895,18 @@ Tél. 01 23 45 67 89</textarea>
       g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
       g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
     };
-    const bh = Math.round(H * 0.56), by = Math.round((H - bh) / 2); // ~4 cm de haut
-    const px = Math.round(bh * 0.56), space = px * 0.42; // espace entre les lettres
+    // 29/12/2026 : bande de 30 cm de long (8 points/mm), ~6,3 cm de haut.
+    const BAND_MM = 300;
+    const bh = Math.round(H * 0.88), by = Math.round((H - bh) / 2);
+    const px = Math.round(bh * 0.56);
     const letters = [...PROMO_LABEL];
-    const textW = letters.reduce((w, c) => w + tw(c, px), 0) + space * (letters.length - 1);
     const star = bh * 0.36; // place d'une étoile à chaque bout
     const pad = bh * 0.22, m = H * 0.04;
+    const bandW = BAND_MM * 8;
+    const lettersW = letters.reduce((w, c) => w + tw(c, px), 0);
+    // L'espace entre les lettres remplit la longueur voulue.
+    const space = Math.max(px * 0.3, (bandW - 2 * (pad + star + pad) - lettersW) / (letters.length - 1));
+    const textW = lettersW + space * (letters.length - 1);
     const L = Math.round(textW + 2 * (pad + star + pad) + 2 * m);
     // Étoile à cinq branches et petite étincelle à quatre branches.
     const star5 = (g, cx, cy, r, rot) => {
@@ -2066,7 +2072,7 @@ Tél. 01 23 45 67 89</textarea>
   }
 
   // ---------- Test complet Epson + rapport copiable ----------
-  const TESTEUR_VERSION = '2026-12-29.4';
+  const TESTEUR_VERSION = '2026-12-29.5';
 
   function withTimeout(ms) {
     const ctrl = new AbortController();
