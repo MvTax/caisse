@@ -175,7 +175,7 @@
 
 <header>
   <h1>Testeur d'impression</h1>
-  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-28.2</span></p>
+  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-28.4</span></p>
   <p class="notice" id="bootError" hidden></p>
 </header>
 
@@ -190,7 +190,7 @@
       <p class="help" style="margin:6px 0 0">Ces quatre-là : un seul ticket chacun, sur une ligne, tous de la même longueur (on peut les empiler).</p>
       <button class="btn primary big fiche-btn" type="button" data-fiche="promo" style="margin-top:12px">🎁 Promo donuts : 2 achetés = 1 offert</button>
       <div id="promoPreview" style="margin-top:10px"></div>
-      <p class="help" style="margin:4px 0 0">Un seul ticket, même longueur que Canette, Eau, Donuts et Sandwich.</p>
+      <p class="help" style="margin:4px 0 0">Un seul ticket court (environ 22 cm).</p>
       <button class="btn primary big fiche-btn" type="button" data-fiche="plateaux" style="margin-top:12px">🏷️ 4 étiquettes plateaux donuts</button>
       <div id="plateauxPreview" style="margin-top:10px;max-width:260px"></div>
       <p class="help" style="margin:4px 0 0">4 petites étiquettes (7,2 × 3 cm), coupées une par une : une par plateau.</p>
@@ -825,13 +825,17 @@ Tél. 01 23 45 67 89</textarea>
   }
   // Promo donuts (28/12/2026, revu) : sans prix ni nom, juste « 2 achetés » et la pastille
   // « 1 offert », dans un cadre arrondi à double trait avec un donut de chaque côté.
-  // Même longueur que les tickets une ligne, pour les empiler.
+  // Ticket court (28/12/2026) : donuts serrés contre le texte, la longueur suit le contenu.
   const PROMO = { pic: 'donut', top: '2 achetés', badge: '1 offert' };
   function promoSheet() {
     const H = ticketH();
-    const L = lineSheet([LINE_SET[0]], H, ONE_LINE, LINE_SET).width;
     const meas = document.createElement('canvas').getContext('2d');
     const tw = (t, px) => { meas.font = `900 ${px}px ${POSTER_FONT}`; return meas.measureText(t).width; };
+    const m = H * 0.05, pic = H * 0.62, tPx = Math.round(H * 0.3), bPx = Math.round(H * 0.27);
+    const bw = tw(PROMO.badge, bPx) + bPx * 1.1;
+    const textW = Math.max(tw(PROMO.top, tPx) + H * 0.12, bw + H * 0.2); // + place des étoiles
+    const gap = H * 0.02; // entre un donut et le texte
+    const L = Math.round(2 * (m * 2.6 + pic + gap) + textW);
     const round = (g, x, y, w, h, r) => {
       g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
       g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
@@ -842,30 +846,25 @@ Tél. 01 23 45 67 89</textarea>
       g.quadraticCurveTo(cx, cy, cx - r, cy); g.quadraticCurveTo(cx, cy, cx, cy - r); g.fill();
     };
     return bwSheet(L, H, (g, W) => {
-      const m = H * 0.05;
       // Double cadre arrondi.
       g.lineWidth = H * 0.022; g.strokeStyle = '#000';
       round(g, m, m, W - 2 * m, H - 2 * m, H * 0.12); g.stroke();
       g.lineWidth = H * 0.008;
       round(g, m * 1.9, m * 1.9, W - 3.8 * m, H - 3.8 * m, H * 0.09); g.stroke();
       // Donuts de chaque côté, légèrement penchés.
-      const im = POSTER_PICS[PROMO.pic], pic = H * 0.62;
+      const im = POSTER_PICS[PROMO.pic];
       if (im && im.complete && im.naturalWidth) {
-        for (const [cx, a] of [[m * 3 + pic / 2, -0.25], [W - m * 3 - pic / 2, 0.25]]) {
+        for (const [cx, a] of [[m * 2.6 + pic / 2, -0.25], [W - m * 2.6 - pic / 2, 0.25]]) {
           g.save(); g.translate(cx, H / 2); g.rotate(a); g.drawImage(im, -pic / 2, -pic / 2, pic, pic); g.restore();
         }
       }
       // Texte au centre : « 2 achetés » puis la pastille noire « 1 offert ».
-      const cx = W / 2, room = W - 2 * (m * 4 + pic);
-      let tPx = Math.round(H * 0.3);
-      while (tPx > 10 && tw(PROMO.top, tPx) > room * 0.9) tPx -= 2;
-      let bPx = Math.round(H * 0.27);
-      while (bPx > 10 && tw(PROMO.badge, bPx) > room * 0.7) bPx -= 2;
+      const cx = W / 2;
       g.fillStyle = '#000';
       g.font = `900 ${tPx}px ${POSTER_FONT}`;
       const yTop = H * 0.43;
       g.fillText(PROMO.top, cx - tw(PROMO.top, tPx) / 2, yTop);
-      const bw = tw(PROMO.badge, bPx) + bPx * 1.1, bh = bPx * 1.25, by = H * 0.5;
+      const bh = bPx * 1.25, by = H * 0.5;
       round(g, cx - bw / 2, by, bw, bh, bh / 2); g.fill();
       g.fillStyle = '#fff';
       g.font = `900 ${bPx}px ${POSTER_FONT}`;
@@ -1991,7 +1990,7 @@ Tél. 01 23 45 67 89</textarea>
   }
 
   // ---------- Test complet Epson + rapport copiable ----------
-  const TESTEUR_VERSION = '2026-12-28.2';
+  const TESTEUR_VERSION = '2026-12-28.4';
 
   function withTimeout(ms) {
     const ctrl = new AbortController();
