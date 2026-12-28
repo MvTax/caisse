@@ -175,7 +175,7 @@
 
 <header>
   <h1>Testeur d'impression</h1>
-  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-29.2</span></p>
+  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-29.4</span></p>
   <p class="notice" id="bootError" hidden></p>
 </header>
 
@@ -196,8 +196,8 @@
         <label for="promoLabelCount">Nombre d’étiquettes promo</label>
         <select id="promoLabelCount"><option>1</option><option>2</option><option>3</option><option selected>4</option></select>
       </div>
-      <div id="promoLabelPreview" style="margin-top:10px;max-width:260px"></div>
-      <p class="help" style="margin:4px 0 0">Petites étiquettes (7,2 × 3 cm) avec seulement « PROMO », coupées une par une.</p>
+      <div id="promoLabelPreview" style="margin-top:10px"></div>
+      <p class="help" style="margin:4px 0 0">Étiquettes en longueur (bande noire d’environ 19 × 4 cm) « P R O M O » avec étoiles, à poser en diagonale, coupées une par une.</p>
       <button class="btn primary big fiche-btn" type="button" data-fiche="plateaux" style="margin-top:12px">🏷️ 4 étiquettes plateaux donuts</button>
       <div id="plateauxPreview" style="margin-top:10px;max-width:260px"></div>
       <p class="help" style="margin:4px 0 0">4 petites étiquettes (7,2 × 3 cm), coupées une par une : une par plateau.</p>
@@ -883,28 +883,61 @@ Tél. 01 23 45 67 89</textarea>
       sparkle(g, cx + tw(PROMO.top, tPx) / 2 + H * 0.07, yTop - tPx * 0.6, H * 0.04);
     });
   }
-  // Étiquette promo (29/12/2026, revue) : seulement « PROMO », en blanc sur une étiquette
-  // noire arrondie, 7,2 × 3 cm comme celles des plateaux.
+  // Étiquette promo (29/12/2026, revue 2) : seulement « PROMO », lettres espacées, en blanc
+  // sur une bande noire arrondie, en longueur (~15 × 4 cm) pour la poser en diagonale.
+  // Imprimée dans le sens de la longueur ; la bande est centrée sur la largeur du papier.
   const PROMO_LABEL = 'PROMO';
   function promoLabel() {
-    const W = ticketH(), H = Math.round(W * 0.42);
+    const H = ticketH();
     const meas = document.createElement('canvas').getContext('2d');
     const tw = (t, px) => { meas.font = `900 ${px}px ${POSTER_FONT}`; return meas.measureText(t).width; };
     const round = (g, x, y, w, h, r) => {
       g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
       g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
     };
-    const m = Math.round(H * 0.05);
-    let px = Math.round(H * 0.7);
-    while (px > 10 && tw(PROMO_LABEL, px) > (W - 2 * m) * 0.8) px -= 2;
-    return bwSheet(W, H, (g) => {
+    const bh = Math.round(H * 0.56), by = Math.round((H - bh) / 2); // ~4 cm de haut
+    const px = Math.round(bh * 0.56), space = px * 0.42; // espace entre les lettres
+    const letters = [...PROMO_LABEL];
+    const textW = letters.reduce((w, c) => w + tw(c, px), 0) + space * (letters.length - 1);
+    const star = bh * 0.36; // place d'une étoile à chaque bout
+    const pad = bh * 0.22, m = H * 0.04;
+    const L = Math.round(textW + 2 * (pad + star + pad) + 2 * m);
+    // Étoile à cinq branches et petite étincelle à quatre branches.
+    const star5 = (g, cx, cy, r, rot) => {
+      g.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const a = rot - Math.PI / 2 + (k * Math.PI) / 5, rr = k % 2 ? r * 0.45 : r;
+        g.lineTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a));
+      }
+      g.closePath(); g.fill();
+    };
+    const sparkle = (g, cx, cy, r) => {
+      g.beginPath();
+      g.moveTo(cx, cy - r); g.quadraticCurveTo(cx, cy, cx + r, cy); g.quadraticCurveTo(cx, cy, cx, cy + r);
+      g.quadraticCurveTo(cx, cy, cx - r, cy); g.quadraticCurveTo(cx, cy, cx, cy - r); g.fill();
+    };
+    return bwSheet(L, H, (g, W) => {
       g.fillStyle = '#000';
-      round(g, m, m, W - 2 * m, H - 2 * m, H * 0.18); g.fill();
-      g.strokeStyle = '#fff'; g.lineWidth = H * 0.018;
-      round(g, m * 2.2, m * 2.2, W - 4.4 * m, H - 4.4 * m, H * 0.13); g.stroke();
+      round(g, m, by, W - 2 * m, bh, bh * 0.28); g.fill();
+      // Liseré blanc en pointillés.
+      g.strokeStyle = '#fff'; g.lineWidth = bh * 0.03; g.setLineDash([bh * 0.07, bh * 0.05]);
+      const i = bh * 0.09;
+      round(g, m + i, by + i, W - 2 * m - 2 * i, bh - 2 * i, bh * 0.2); g.stroke();
+      g.setLineDash([]);
       g.fillStyle = '#fff';
+      // Grandes étoiles aux deux bouts, petites étincelles autour des lettres.
+      const cy = by + bh / 2;
+      star5(g, m + pad + star / 2 + i, cy, star * 0.5, -0.2);
+      star5(g, W - m - pad - star / 2 - i, cy, star * 0.5, 0.2);
+      const x0 = (W - textW) / 2;
+      sparkle(g, x0 - space * 0.15, by + bh * 0.24, bh * 0.06);
+      sparkle(g, x0 + textW * 0.35, by + bh * 0.83, bh * 0.045);
+      sparkle(g, x0 + textW * 0.68, by + bh * 0.17, bh * 0.05);
+      sparkle(g, x0 + textW + space * 0.15, by + bh * 0.78, bh * 0.06);
       g.font = `900 ${px}px ${POSTER_FONT}`;
-      g.fillText(PROMO_LABEL, (W - tw(PROMO_LABEL, px)) / 2, Math.round(H / 2 + px * 0.355));
+      let x = x0;
+      const y = Math.round(cy + px * 0.355);
+      for (const c of letters) { g.fillText(c, x, y); x += tw(c, px) + space; }
       g.fillStyle = '#000';
     });
   }
@@ -1222,7 +1255,7 @@ Tél. 01 23 45 67 89</textarea>
       const sheets = frigo ? frigoSheets().map(rotateStrip)
         : plateaux ? Array.from({ length: PLATEAUX.count }, plateauLabel)
         : promo ? [rotateStrip(promoSheet())]
-        : promoLab ? Array.from({ length: promoLabelCount() }, promoLabel)
+        : promoLab ? Array.from({ length: promoLabelCount() }, () => rotateStrip(promoLabel()))
         : posterStrips();
       const rasters = sheets.map(rasterOf);
       log.push(`Tickets : ${rasters.map((r) => `${r.w}x${r.h}`).join(' + ')}`);
@@ -2033,7 +2066,7 @@ Tél. 01 23 45 67 89</textarea>
   }
 
   // ---------- Test complet Epson + rapport copiable ----------
-  const TESTEUR_VERSION = '2026-12-29.2';
+  const TESTEUR_VERSION = '2026-12-29.4';
 
   function withTimeout(ms) {
     const ctrl = new AbortController();
