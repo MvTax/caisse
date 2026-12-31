@@ -175,7 +175,7 @@
 
 <header>
   <h1>Testeur d'impression</h1>
-  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-29.5</span></p>
+  <p>Écrivez du texte ou simulez un ticket de caisse, puis imprimez. <span class="ver">Version 2026-12-31.1</span></p>
   <p class="notice" id="bootError" hidden></p>
 </header>
 
@@ -190,6 +190,8 @@
       <p class="help" style="margin:6px 0 0">Ces quatre-là : un seul ticket chacun, sur une ligne, tous de la même longueur (on peut les empiler).</p>
       <button class="btn primary big fiche-btn" type="button" data-fiche="promo" style="margin-top:12px">🎁 Promo donuts : 2 achetés = 1 offert</button>
       <div id="promoPreview" style="margin-top:10px"></div>
+      <button class="btn primary big fiche-btn" type="button" data-fiche="promo11" style="margin-top:12px">🎁 Promo donuts : 1 acheté = 1 offert</button>
+      <div id="promo11Preview" style="margin-top:10px"></div>
       <p class="help" style="margin:4px 0 0">Un seul ticket court (environ 22 cm).</p>
       <button class="btn primary big fiche-btn" type="button" data-fiche="promolabel" style="margin-top:12px">🏷️ Étiquettes « PROMO »</button>
       <div class="field" style="margin-top:8px;max-width:260px">
@@ -834,13 +836,13 @@ Tél. 01 23 45 67 89</textarea>
   // « 1 offert », dans un cadre arrondi à double trait avec un donut de chaque côté.
   // Ticket court (28/12/2026) : donuts serrés contre le texte, la longueur suit le contenu.
   const PROMO = { pic: 'donut', top: '2 achetés', badge: '1 offert' };
-  function promoSheet() {
+  function promoSheet(top = PROMO.top) {
     const H = ticketH();
     const meas = document.createElement('canvas').getContext('2d');
     const tw = (t, px) => { meas.font = `900 ${px}px ${POSTER_FONT}`; return meas.measureText(t).width; };
     const m = H * 0.05, pic = H * 0.62, tPx = Math.round(H * 0.3), bPx = Math.round(H * 0.27);
     const bw = tw(PROMO.badge, bPx) + bPx * 1.1;
-    const textW = Math.max(tw(PROMO.top, tPx) + H * 0.12, bw + H * 0.2); // + place des étoiles
+    const textW = Math.max(tw(top, tPx) + H * 0.12, bw + H * 0.2); // + place des étoiles
     const gap = H * 0.02; // entre un donut et le texte
     const L = Math.round(2 * (m * 2.6 + pic + gap) + textW);
     const round = (g, x, y, w, h, r) => {
@@ -870,7 +872,7 @@ Tél. 01 23 45 67 89</textarea>
       g.fillStyle = '#000';
       g.font = `900 ${tPx}px ${POSTER_FONT}`;
       const yTop = H * 0.43;
-      g.fillText(PROMO.top, cx - tw(PROMO.top, tPx) / 2, yTop);
+      g.fillText(top, cx - tw(top, tPx) / 2, yTop);
       const bh = bPx * 1.25, by = H * 0.5;
       round(g, cx - bw / 2, by, bw, bh, bh / 2); g.fill();
       g.fillStyle = '#fff';
@@ -880,7 +882,7 @@ Tél. 01 23 45 67 89</textarea>
       // Petites étoiles autour de la pastille.
       sparkle(g, cx - bw / 2 - H * 0.09, by + bh * 0.3, H * 0.045);
       sparkle(g, cx + bw / 2 + H * 0.08, by + bh * 0.75, H * 0.035);
-      sparkle(g, cx + tw(PROMO.top, tPx) / 2 + H * 0.07, yTop - tPx * 0.6, H * 0.04);
+      sparkle(g, cx + tw(top, tPx) / 2 + H * 0.07, yTop - tPx * 0.6, H * 0.04);
     });
   }
   // Étiquette promo (29/12/2026, revue 2) : seulement « PROMO », lettres espacées, en blanc
@@ -955,7 +957,15 @@ Tél. 01 23 45 67 89</textarea>
     im.className = 'poster-view'; im.alt = 'Étiquette promo'; im.src = promoLabel().toDataURL('image/png');
     box.replaceChildren(im);
   }
+  function updatePromo11Preview() {
+    const box = document.getElementById('promo11Preview');
+    if (!box) return;
+    const im = document.createElement('img');
+    im.className = 'poster-view'; im.alt = 'Promo 1 acheté = 1 offert'; im.src = promoSheet('1 acheté').toDataURL('image/png');
+    box.replaceChildren(im);
+  }
   function updatePromoPreview() {
+    updatePromo11Preview();
     const box = document.getElementById('promoPreview');
     if (!box) return;
     const im = document.createElement('img');
@@ -1232,8 +1242,9 @@ Tél. 01 23 45 67 89</textarea>
     const frigo = key === 'frigo';
     const plateaux = key === 'plateaux';
     const promo = key === 'promo';
+    const promo11 = key === 'promo11';
     const promoLab = key === 'promolabel';
-    const pics = frigo ? FRIGO.map((f) => POSTER_PICS[f.pic]) : plateaux ? [POSTER_PICS[PLATEAUX.pic]] : promo || promoLab ? [POSTER_PICS[PROMO.pic]] : [applyFiche(key)];
+    const pics = frigo ? FRIGO.map((f) => POSTER_PICS[f.pic]) : plateaux ? [POSTER_PICS[PLATEAUX.pic]] : promo || promo11 || promoLab ? [POSTER_PICS[PROMO.pic]] : [applyFiche(key)];
     $('#ficheOut').replaceChildren();
     $('#ficheReport').hidden = true;
     saveEp();
@@ -1245,6 +1256,7 @@ Tél. 01 23 45 67 89</textarea>
     const log = [
       frigo ? `=== RAPPORT FICHE PRIX : frigo (${FRIGO.map((f) => f.name + ' ' + f.price).join(' + ')}) ===`
         : promoLab ? `=== RAPPORT FICHE PRIX : ${promoLabelCount()} étiquette(s) « ${PROMO_LABEL} » ===`
+        : promo11 ? '=== RAPPORT FICHE PRIX : promo donuts « 1 acheté = 1 offert » ==='
         : promo ? `=== RAPPORT FICHE PRIX : promo donuts « ${PROMO.top} = ${PROMO.badge} » ===`
         : plateaux ? `=== RAPPORT FICHE PRIX : ${PLATEAUX.count} étiquettes plateaux ${PLATEAUX.name} ${PLATEAUX.price} ===`
         : `=== RAPPORT FICHE PRIX : ${FICHES[key].name} ${FICHES[key].price} ===`,
@@ -1261,6 +1273,7 @@ Tél. 01 23 45 67 89</textarea>
       const sheets = frigo ? frigoSheets().map(rotateStrip)
         : plateaux ? Array.from({ length: PLATEAUX.count }, plateauLabel)
         : promo ? [rotateStrip(promoSheet())]
+        : promo11 ? [rotateStrip(promoSheet('1 acheté'))]
         : promoLab ? Array.from({ length: promoLabelCount() }, () => rotateStrip(promoLabel()))
         : posterStrips();
       const rasters = sheets.map(rasterOf);
@@ -2072,7 +2085,7 @@ Tél. 01 23 45 67 89</textarea>
   }
 
   // ---------- Test complet Epson + rapport copiable ----------
-  const TESTEUR_VERSION = '2026-12-29.5';
+  const TESTEUR_VERSION = '2026-12-31.1';
 
   function withTimeout(ms) {
     const ctrl = new AbortController();
